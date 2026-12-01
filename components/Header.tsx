@@ -48,7 +48,13 @@ export function Header() {
             <a href={SITE.phoneHref} className="flex items-center gap-1.5 hover:text-white">
               <Icon name="call" className="text-bronze" /> HOTLINE: {SITE.phone}
             </a>
+            <Link href="/admin" className="flex items-center gap-1.5 border-l border-white/15 pl-6 hover:text-white">
+              <Icon name="badge" className="text-bronze" /> สำหรับเจ้าหน้าที่
+            </Link>
           </div>
+          <Link href="/admin" className="flex shrink-0 items-center gap-1 text-white/70 hover:text-white md:hidden" aria-label="สำหรับเจ้าหน้าที่">
+            <Icon name="badge" className="text-bronze" /> เจ้าหน้าที่
+          </Link>
         </div>
       </div>
 
@@ -143,6 +149,7 @@ export function Header() {
           <div className="shell my-6 grid gap-3">
             <Link href="/custom-design#booking" className="btn btn-bronze">ปรึกษาสถาปนิกฟรี</Link>
             <a href={SITE.phoneHref} className="btn btn-outline"><Icon name="call" /> โทร {SITE.phone}</a>
+            <Link href="/admin" className="btn btn-outline"><Icon name="badge" /> สำหรับเจ้าหน้าที่</Link>
           </div>
         </div>
       )}
