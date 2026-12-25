@@ -2,10 +2,9 @@
 
 import { browserClient } from "@/lib/supabase/browser";
 
-/** Downscale to ≤1800px JPEG in the browser so uploads stay small and fast. */
-async function compress(file: File): Promise<Blob> {
+/** Downscale to ≤max px JPEG in the browser so uploads stay small and fast. */
+async function compress(file: Blob, max = 1800): Promise<Blob> {
   const bmp = await createImageBitmap(file);
-  const max = 1800;
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bmp.width * k);
@@ -25,9 +24,21 @@ export async function uploadPdf(file: File, folder: string) {
   return sb.storage.from("plan-images").getPublicUrl(path).data.publicUrl;
 }
 
-export async function uploadImage(file: File, folder: string) {
+/** 360° photos are shown zoomed in, so they keep up to 4096px. */
+export const uploadPanorama = (file: Blob, folder: string) => uploadImage(file, folder, 4096);
+
+export async function uploadModel(file: Blob, folder: string) {
+  if (file.size > 50 * 1024 * 1024) throw new Error("ไฟล์ใหญ่เกิน 50MB — ลดรายละเอียดหรือบีบอัดด้วย Draco ก่อน");
   const sb = browserClient();
-  const blob = await compress(file);
+  const path = `${folder || "plan"}/model-${Date.now()}.glb`;
+  const { error } = await sb.storage.from("plan-images").upload(path, file, { contentType: "model/gltf-binary", upsert: false });
+  if (error) throw new Error(error.message);
+  return sb.storage.from("plan-images").getPublicUrl(path).data.publicUrl;
+}
+
+export async function uploadImage(file: Blob, folder: string, max?: number) {
+  const sb = browserClient();
+  const blob = await compress(file, max);
   const path = `${folder || "plan"}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
   const { error } = await sb.storage.from("plan-images").upload(path, blob, { contentType: "image/jpeg", upsert: false });
   if (error) throw new Error(error.message);

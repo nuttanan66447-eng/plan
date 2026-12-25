@@ -5,8 +5,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { deletePlan, importBoq, savePlan, type BoqImportState, type PlanFormState } from "@/app/admin/actions";
 import { Icon } from "@/components/Icon";
-import { browserClient } from "@/lib/supabase/browser";
-import { uploadImage as upload } from "@/lib/upload";
+import { uploadImage as upload, uploadModel, uploadPanorama } from "@/lib/upload";
 import { DEFAULT_HOTSPOTS } from "@/lib/hotspots";
 import { PLAN_STYLES, STYLE_LABEL } from "@/lib/format";
 import { autofillPlan } from "@/lib/plan-autofill";
@@ -23,16 +22,6 @@ const FEATURES = [
   ["pool", "มีสระว่ายน้ำ"],
   ["narrow", "เหมาะที่ดินหน้าแคบ"],
 ];
-
-async function uploadModel(file: File, folder: string) {
-  if (!/\.glb$/i.test(file.name)) throw new Error("รองรับเฉพาะไฟล์ .glb");
-  if (file.size > 50 * 1024 * 1024) throw new Error("ไฟล์ใหญ่เกิน 50MB — ลดรายละเอียดหรือบีบอัดด้วย Draco ก่อน");
-  const sb = browserClient();
-  const path = `${folder || "plan"}/model-${Date.now()}.glb`;
-  const { error } = await sb.storage.from("plan-images").upload(path, file, { contentType: "model/gltf-binary", upsert: false });
-  if (error) throw new Error(error.message);
-  return sb.storage.from("plan-images").getPublicUrl(path).data.publicUrl;
-}
 
 function Num({ name, label, value, step = "1", required, hint }: { name: string; label: string; value?: number | null; step?: string; required?: boolean; hint?: string }) {
   return (
@@ -152,7 +141,7 @@ export function PlanEditor({ plan, boqCount = 0, codes = [] }: { plan?: Plan & {
       for (const [i, f] of [...files].entries()) {
         if (!f.type.startsWith("image/")) continue;
         setBusy(`กำลังอัปโหลด ${i + 1}/${files.length}...`);
-        const url = await upload(f, folder);
+        const url = await (kind === "panorama" ? uploadPanorama : upload)(f, folder);
         if (kind === "panorama") setPanorama(url);
         else if (kind === "section") setSection(url);
         else if (typeof kind === "number") setFloorplans((fp) => { const n = [...fp]; while (n.length <= kind) n.push(""); n[kind] = url; return n; });
@@ -169,6 +158,7 @@ export function PlanEditor({ plan, boqCount = 0, codes = [] }: { plan?: Plan & {
   };
   const onModel = async (file: File | undefined) => {
     if (!file) return;
+    if (!/\.glb$/i.test(file.name)) return setUploadErr("รองรับเฉพาะไฟล์ .glb");
     setUploadErr(null);
     setBusy(`กำลังอัปโหลดโมเดล 3D (${(file.size / 1024 / 1024).toFixed(1)} MB)...`);
     try {
