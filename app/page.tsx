@@ -1,181 +1,226 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BuildStory } from "@/components/BuildStory";
-import { Hook } from "@/components/CraneOpening";
 import { Icon } from "@/components/Icon";
 import { PlanCard } from "@/components/PlanCard";
-import { PlanFinder } from "@/components/PlanFinder";
 import { QuickEstimator } from "@/components/QuickEstimator";
 import { SectionHeading } from "@/components/SectionHeading";
-import { featuredPlans, getPlan, planIndex, type PlanIndex } from "@/lib/data";
-import { baht, num, PLAN_STYLES } from "@/lib/format";
-import { DESIGN_PACKAGES } from "@/lib/pricing";
-import { houseLayout, roomCount } from "@/lib/house-layout";
-import { floorPhoto } from "@/lib/photo-floors";
-import type { NightHouse } from "@/components/HouseNight";
-import type { Plan, PlanStyle } from "@/lib/types";
+import { featuredPlans, getPlan, planStats } from "@/lib/data";
+import { baht, num } from "@/lib/format";
+import { SITE } from "@/lib/site";
 
 export const revalidate = 300;
 
-const IN_THE_BOX = [
-  ["เล่มพิมพ์เขียว A3 จำนวน 5 ชุด", "งานสถาปัตย์ โครงสร้าง ไฟฟ้า และสุขาภิบาล พร้อมยื่นขออนุญาต"],
-  ["รายการคำนวณโครงสร้าง", "วิศวกรลงนามรับรอง รวมในราคาแล้ว"],
-  ["เล่ม BOQ", "ปริมาณวัสดุและค่าแรงทุกหมวด ใช้เทียบราคาผู้รับเหมาได้ทันที"],
-  ["แก้แบบให้ฟรีถ้ายื่นไม่ผ่าน", "ปรับแก้และยื่นใหม่ให้โดยไม่มีค่าใช้จ่ายเพิ่ม"],
+const STYLES = [
+  { key: "", label: "ทั้งหมด" },
+  { key: "nordic", label: "Nordic Modern" },
+  { key: "japandi", label: "Japandi Courtyard" },
+  { key: "tropical", label: "Tropical Villa" },
+  { key: "narrow", label: "ที่ดินหน้าแคบ", feature: true },
 ];
 
 const STEPS = [
-  ["เลือกแบบและเดินชม", "หมุนดูรอบบ้าน เปิดแปลนทีละชั้น แล้วเข้าไปดูในแต่ละห้อง"],
-  ["ส่งโฉนดให้เราปรับผัง", "สถาปนิกวางบ้านให้เข้ากับที่ดิน ทิศแดด ลม และระยะร่น"],
-  ["รับเล่มแบบถึงบ้าน", "จัดส่งทั่วประเทศภายใน 3-5 วันทำการ ใช้ยื่นขออนุญาตได้เลย"],
+  { n: "01", icon: "view_in_ar", title: "เลือกแบบ & สำรวจ 3D", body: "สำรวจแบบบ้านผ่านระบบ 3D Viewer หมุนดูทุกมุม ตรวจสอบระยะ และความสูงฝ้าเพดานจริงก่อนตัดสินใจ", note: "เดินชมภายในได้ทุกห้อง" },
+  { n: "02", icon: "edit_location_alt", title: "ส่งโฉนดที่ดินเพื่อปรับผัง", body: "สถาปนิกปรับผังบ้านให้เข้ากับที่ดิน (Site Plan) ทิศทางแดด ลม และระยะร่นตามกฎหมายของท้องถิ่นของคุณ", note: "ปรับผังที่ดินฟรีไม่มีค่าใช้จ่าย" },
+  { n: "03", icon: "local_shipping", title: "รับเล่มแบบพิมพ์เขียว & BOQ", body: "รับเล่มแบบพิมพ์เขียว A3 จำนวน 5 ชุด พร้อมลายเซ็นสถาปนิก-วิศวกร จัดส่งถึงบ้านภายใน 3-5 วันทำการ", note: "จัดส่งด่วนทั่วประเทศ • ไม่มีค่าจัดส่ง" },
 ];
-
-const designFrom = Math.min(...DESIGN_PACKAGES.map((p) => p.perSqm));
-const SERVICES = [
-  { href: "/custom-design", img: "/images/section-cutaway.jpg", title: "ออกแบบบ้านใหม่", body: "เริ่มจากที่ดิน งบ และชีวิตประจำวันของคุณ", price: `เริ่มต้น ${num(designFrom)} บาท/ตร.ม.` },
-  { href: "/turnkey", img: "/images/engineers-site.jpg", title: "รับเหมาสร้างบ้าน", body: "วิศวกรคุมงานเอง จ่ายเป็นงวดตามงานที่เสร็จจริง", price: "เริ่มต้น 13,500 บาท/ตร.ม." },
-  { href: "/turnkey#pricing", img: "/images/inspector.jpg", title: "ตรวจบ้านก่อนรับโอน", body: "ตรวจ 2 รอบด้วยเครื่องมือวิศวกรรม พร้อมรายงาน", price: "เริ่มต้น 4,500 บาท" },
-];
-
-/** One photo per style, avoiding repeats where a style has another plan to show. */
-function styleTiles(plans: PlanIndex[]) {
-  const by = PLAN_STYLES.map((s) => ({ ...s, plans: plans.filter((p) => p.style === s.key) })).filter((s) => s.plans.length);
-  const used = new Set<string>();
-  const image = new Map<PlanStyle, string>();
-  for (const s of [...by].sort((a, b) => new Set(a.plans.map((p) => p.image)).size - new Set(b.plans.map((p) => p.image)).size)) {
-    const pick = s.plans.find((p) => !used.has(p.image)) ?? s.plans[0];
-    used.add(pick.image);
-    image.set(s.key, pick.image);
-  }
-  return by.map((s) => ({ key: s.key, th: s.th, count: s.plans.length, image: image.get(s.key)! }));
-}
-
-/** What the dusk scene at the end of the opening says about each storey, when the plan's photo has its storeys marked. */
-function nightHouse(plan: Plan): NightHouse | null {
-  const photo = floorPhoto(plan.image);
-  const layout = houseLayout(plan);
-  if (!photo || photo.floors.length !== layout.floors.length) return null;
-  return {
-    code: plan.code, name: plan.name_th, image: plan.image, photo, price: baht(plan.price),
-    build: `${num(plan.build_cost_min, 1)}-${num(plan.build_cost_max, 1)} ล้าน`,
-    floors: layout.floors.map((f) => ({
-      area: `${num(f.area)} ตร.ม.`,
-      rooms: roomCount(f),
-      names: [...new Set(f.rooms.filter((r) => ["living", "kitchen", "dining", "family", "master", "wic", "carport", "balcony"].includes(r.kind)).map((r) => r.th))].slice(0, 3).join(", "),
-    })),
-  };
-}
 
 export default async function Home() {
-  const [plans, index, hero] = await Promise.all([featuredPlans(3), planIndex(), getPlan("AP-MODERN-04")]);
-  const show = hero ?? plans[0];
-  const styles = styleTiles(index);
-  const cheapest = index.length ? baht(Math.min(...index.map((p) => p.price))) : "";
+  const [plans, stats, hero] = await Promise.all([featuredPlans(3), planStats(), getPlan("AP-MODERN-04")]);
 
   return (
     <>
-      {show ? <BuildStory plan={show} total={index.length} minPrice={cheapest} night={nightHouse(show)} /> : (
-        <section className="bg-wash py-16"><div className="shell"><h1 className="text-[34px] font-bold md:text-[52px]">เห็นบ้านทั้งหลัง ก่อนลงเสาเข็มต้นแรก</h1></div></section>
-      )}
-
-      <section id="find" className="bg-ink py-12 md:py-16">
-        <div className="shell">
-          <SectionHeading dark title="อยากได้บ้านแบบไหน" desc="ตอบเท่าที่รู้ก็ได้ แล้วดูแบบที่ตรงกับคุณ" />
-          <div className="mt-6"><PlanFinder plans={index} /></div>
-          <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            {styles.map((s) => (
-              <li key={s.key}>
-                <Link href={`/plans?style=${s.key}`} className="group relative block aspect-[4/3] overflow-hidden bg-ink-2 xl:aspect-[4/5]">
-                  <Image src={s.image} alt="" fill sizes="(max-width: 640px) 50vw, 230px" className="object-cover transition-transform duration-700 group-hover:scale-[1.06]" />
-                  <span className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" />
-                  <span className="absolute inset-x-4 bottom-3 text-white"><b className="block text-[18px] leading-tight">{s.th}</b><span className="text-[14px] text-white/80">{s.count} แบบ</span></span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+      {/* Project sheet strip */}
+      <div className="border-b border-hairline bg-wash">
+        <div className="shell flex gap-8 overflow-x-auto py-2.5 text-[12.5px] font-semibold tracking-[0.1em] text-muted scrollbar-none">
+          <span className="flex shrink-0 items-center gap-2 text-ink"><span className="h-1.5 w-1.5 bg-bronze" />PROJECT SHEET: MASTER CATALOG {new Date().getFullYear()}</span>
+          <span className="shrink-0">SCALE 1:100 / METRIC BIM v4.2</span>
+          <span className="shrink-0">AUTODESK REVIT • IFC • PDF A3 STAMPED</span>
+          <span className="shrink-0 text-bronze-dark">STATUS: PERMIT READY</span>
         </div>
-      </section>
+      </div>
 
-      <section className="py-14 md:py-20">
-        <div className="shell">
-          <SectionHeading title="แบบที่คนเลือกมากที่สุด" aside={<Link href="/plans" className="btn btn-outline btn-sm self-start">ดูครบทั้ง {index.length} แบบ</Link>} />
-          <div className="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {plans.map((p) => <PlanCard key={p.id} plan={p} />)}
+      {/* Hero */}
+      <section className="blueprint border-b border-hairline">
+        <div className="shell grid items-center gap-10 py-12 lg:grid-cols-[1.05fr_1fr] lg:py-16">
+          <div className="animate-fade-up">
+            <p className="chip"><Icon name="view_in_ar" className="text-bronze" /> ระบบจำลองอาคาร 3 มิติ Interactive Real-Time</p>
+            <h1 className="mt-5 text-[34px] font-bold leading-[1.25] tracking-tight md:text-[48px]">
+              แบบบ้านโมเดิร์นมาตรฐาน <span className="text-bronze-dark">พร้อมยื่นขออนุญาต</span>ก่อสร้าง และพรีวิว 3 มิติ หมุนสำรวจได้ 360 องศา
+            </h1>
+            <p className="mt-5 max-w-xl text-[17px] leading-7 text-muted">
+              ชุดเอกสารเขียนแบบก่อสร้างฉบับสมบูรณ์ ประกอบด้วยแบบสถาปัตยกรรมครบชุด รายการคำนวณและแบบวิศวกรรมโครงสร้างโดยวุฒิวิศวกร (วศ.)
+              งานระบบสุขาภิบาล-ไฟฟ้า (MEP) พร้อมเล่มถอดรายการวัสดุและประมาณราคา BOQ อัปเดตราคาตลาดปัจจุบัน
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/plans" className="btn btn-primary"><Icon name="view_in_ar" /> ดูแบบบ้าน 3D ทั้งหมด</Link>
+              <Link href="/custom-design" className="btn btn-outline"><Icon name="edit_note" /> ประเมินราคารับเขียนแบบใหม่</Link>
+            </div>
+            <dl className="mt-9 grid max-w-lg grid-cols-3 border border-hairline bg-white">
+              {[
+                ["48+", "บ้านสร้างจริงทั่วไทย"],
+                ["100%", "รับรองผ่านขออนุญาต"],
+                ["สถ. / วศ.", "วิศวกร-สถาปนิกเซ็นสด"],
+              ].map(([v, l], i) => (
+                <div key={l} className={`flex flex-col p-4 ${i ? "border-l border-hairline" : ""}`}>
+                  <dt className="order-2 text-[13px] text-muted">{l}</dt>
+                  <dd className="font-display text-[22px] font-bold text-bronze-dark">{v}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        </div>
-      </section>
 
-      <section className="bg-white">
-        <div className="grid lg:grid-cols-2">
-          <div className="relative min-h-[260px] sm:min-h-[380px] lg:min-h-[640px]">
-            <Image src="/images/section-cutaway.jpg" alt="ภาพตัดบ้านสองชั้น เห็นห้องและโครงสร้างภายใน" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
-          </div>
-          <div className="flex items-center px-5 py-12 md:px-12 lg:py-16 xl:px-20">
-            <div className="max-w-[560px]">
-              <h2 className="text-[28px] font-bold leading-[1.3] md:text-[36px]">จ่ายครั้งเดียว <span className="inline-block">ได้ครบทุกเล่มที่ต้องใช้สร้างบ้าน</span></h2>
-              <dl className="mt-6 divide-y divide-hairline border-y border-hairline">
-                {IN_THE_BOX.map(([t, d]) => (
-                  <div key={t} className="py-4"><dt className="text-[18px] font-bold">{t}</dt><dd className="text-[16px] text-muted">{d}</dd></div>
+          {hero && (
+            <div className="card relative animate-fade-up">
+              <div className="flex items-center justify-between bg-ink px-4 py-2 text-[12.5px] font-semibold tracking-[0.08em] text-white">
+                <span>MODEL {hero.code} (PREMIUM BIM)</span>
+                <span className="hidden text-white/60 sm:inline">ROTATION: 045° NE • ELEV: +1.20M</span>
+              </div>
+              <Link href={`/plans/${hero.code}`} className="group relative block aspect-[16/10] overflow-hidden">
+                <Image src={hero.image} alt={hero.name_en} fill priority sizes="(max-width: 1024px) 100vw, 640px" className="object-cover transition-transform duration-700 group-hover:scale-105" />
+                <span className="absolute right-3 top-3 hidden items-center sm:flex gap-1.5 bg-ink/90 px-2 py-1 text-[12.5px] font-semibold tracking-[0.08em] text-white">
+                  <Icon name="view_in_ar" className="text-bronze" /> 3D CAD / BIM INTERACTIVE
+                </span>
+                <span className="absolute left-3 top-3 flex flex-col gap-1 text-[12.5px] font-semibold">
+                  {hero.floor_areas.map((a, i) => <span key={i} className="bg-white/90 px-2 py-1">FL {i + 1} : {a} SQ.M.</span>)}
+                </span>
+              </Link>
+              <div className="grid grid-cols-2 md:grid-cols-4">
+                {[
+                  ["พื้นที่ใช้สอย", `${num(hero.area_sqm)} ตร.ม.`],
+                  ["ห้องนอน / น้ำ", `${hero.bedrooms} นอน • ${hero.bathrooms} น้ำ`],
+                  ["ที่ดินขั้นต่ำ", `${hero.land_width} x ${hero.land_depth} ม.`],
+                ].map(([l, v]) => (
+                  <div key={l} className="border-r border-t border-hairline p-3">
+                    <p className="text-[12.5px] text-muted">{l}</p>
+                    <p className="text-[15.5px] font-bold">{v}</p>
+                  </div>
                 ))}
-              </dl>
-              <Link href="/boq" className="btn btn-outline mt-7">ดูตัวอย่าง BOQ</Link>
+                <div className="border-t border-hairline bg-bronze p-3">
+                  <p className="text-[12.5px] text-ink/70">ราคาชุดแบบพิมพ์เขียว</p>
+                  <p className="text-[16px] font-bold">{baht(hero.price)}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Catalogue preview */}
+      <section className="py-16">
+        <div className="shell">
+          <SectionHeading
+            title="คลังแบบบ้านสถาปัตยกรรมพร้อมก่อสร้าง"
+            desc="คัดสรรแบบบ้านพักอาศัยที่คำนึงถึงทิศทางลม แดด และโครงสร้างประหยัดพลังงาน ผ่านการคำนวณมาตรฐานวิศวกรรมสถาน"
+            aside={
+              <div className="flex flex-wrap gap-2">
+                {STYLES.map((s) => (
+                  <Link key={s.label} href={s.key ? `/plans?${s.feature ? "features" : "style"}=${s.key}` : "/plans"} className={`chip hover:border-ink ${!s.key ? "chip-active" : ""}`}>
+                    {s.label}{!s.key && ` (${stats.total})`}
+                  </Link>
+                ))}
+              </div>
+            }
+          />
+          <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {plans.map((p, i) => <PlanCard key={p.id} plan={p} priority={i < 2} />)}
+          </div>
+          <div className="mt-6 flex flex-col items-start justify-between gap-4 border border-hairline bg-white p-5 md:flex-row md:items-center">
+            <p className="flex items-start gap-3 text-[15.5px]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center bg-bronze-wash text-bronze-dark"><Icon name="verified_user" /></span>
+              <span><b>การันตีแบบผ่านการอนุญาต ยินดีปรับแก้แบบฟรี 100%</b><br />
+                <span className="text-muted">หากแบบมีปัญหาไม่ผ่านการพิจารณาของ อบต./เทศบาล ทีมสถาปนิกพร้อมปรับแก้และยื่นใหม่ให้โดยไม่มีค่าใช้จ่าย</span></span>
+            </p>
+            <Link href="/plans" className="btn btn-primary btn-sm shrink-0">ดูแบบบ้านทั้งหมด <Icon name="arrow_forward" /></Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Why */}
+      <section className="border-y border-hairline bg-white py-16">
+        <div className="shell grid items-center gap-10 lg:grid-cols-2">
+          <div>
+            <h2 className="mt-3 text-[28px] font-bold leading-snug md:text-[36px]">ทำไมแบบบ้าน NATBUILD จึงประหยัดงบก่อสร้างได้จริง</h2>
+            <p className="mt-4 text-muted">
+              เราใช้กระบวนการออกแบบด้วยระบบ BIM (Building Information Modeling) เพื่อตรวจสอบจุดขัดแย้งระหว่างงานโครงสร้างและงานระบบก่อนเริ่มสร้างจริง
+              ลดการทุบรื้อแก้ไขหน้างาน ถอดปริมาณวัสดุได้แม่นยำ
+            </p>
+            <ul className="mt-6 space-y-3">
+              {[
+                ["ลูกค้าไม่ต้องทุบงานแก้ไขโครงสร้าง (Zero Clash)", "โมเดลตรวจจุดชนระหว่างคาน ท่อ และสายไฟก่อนก่อสร้าง"],
+                ["ถอดปริมาณวัสดุครบทุกหมวด", "เล่ม BOQ ใช้เปรียบเทียบใบเสนอราคาผู้รับเหมาได้ทันที"],
+                ["ดีไซน์ประหยัดพลังงานระยะยาว", "วางผังตามทิศแดด-ลม ลดภาระเครื่องปรับอากาศ"],
+              ].map(([t, d]) => (
+                <li key={t} className="flex gap-3 border border-hairline bg-wash p-4">
+                  <Icon name="check_circle" className="text-[22px] text-bronze" />
+                  <span><b className="block text-[16px]">{t}</b><span className="text-[15px] text-muted">{d}</span></span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="relative aspect-[16/10] overflow-hidden border border-hairline">
+              <Image src="/images/section-cutaway.jpg" alt="ภาพตัด 3D แสดงโครงสร้างภายในบ้าน" fill sizes="(max-width: 1024px) 100vw, 640px" className="object-cover" />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/90 to-transparent p-5 text-white">
+                <span className="bg-bronze px-2 py-0.5 text-[12.5px] font-bold tracking-widest text-ink">SECTION DETAIL</span>
+                <p className="mt-2 text-[16px] font-bold">มุมมองผ่าตัดโครงสร้างชั้นและระดับฝ้าเพดานจริง</p>
+                <p className="text-[14px] text-white/70">ระยะความสูงฝ้า Clear Height ชั้นล่าง 3.00 ม. ชั้นบน 2.80 ม.</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 border-x border-b border-hairline">
+              {[["approval", "พร้อมยื่น อ.1", "เอกสารครบตามกฎหมายควบคุมอาคาร"], ["receipt_long", "เล่ม BOQ ละเอียด", "แยกค่าวัสดุและค่าแรงทุกรายการ"], ["3d_rotation", "3D ผ่านมือถือ", "เปิดดูโมเดลได้ทุกที่ ทุกเวลา"]].map(([i, t, d], k) => (
+                <div key={t} className={`p-4 ${k ? "border-l border-hairline" : ""}`}>
+                  <Icon name={i} className="text-[22px] text-bronze-dark" />
+                  <p className="mt-2 text-[15px] font-bold">{t}</p>
+                  <p className="text-[14px] text-muted">{d}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      <section className="py-14 md:py-20">
+      {/* Steps */}
+      <section className="blueprint-dark py-16 text-white">
         <div className="shell">
-          <SectionHeading title="สั่งแบบบ้านใน 3 ขั้นตอน" />
-          <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-10">
-            {STEPS.map(([t, d], i) => (
-              <li key={t} className="flex gap-5 md:block">
-                <span className="font-display text-[44px] font-bold leading-none text-bronze md:text-[64px]">{i + 1}</span>
-                <div className="md:mt-4"><h3 className="text-[20px] font-bold">{t}</h3><p className="mt-1 text-[16px] text-muted">{d}</p></div>
-              </li>
+          <SectionHeading dark title="ขั้นตอนสั่งซื้อแบบและดำเนินการยื่นขออนุญาต"
+            aside={<p className="max-w-sm text-[15px] text-white/60">กระบวนการรวดเร็ว มาตรฐานวิชาชีพ ได้รับเล่มแบบพร้อมลายเซ็นสถาปนิกและวิศวกรภายใน 3-5 วันทำการ</p>} />
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {STEPS.map((s) => (
+              <div key={s.n} className="border border-white/10 bg-white/[0.03] p-6">
+                <div className="flex items-start justify-between">
+                  <span className="font-display text-[34px] font-bold text-bronze">{s.n}</span>
+                  <Icon name={s.icon} className="text-[24px] text-white/40" />
+                </div>
+                <h3 className="mt-3 text-[18px] font-bold">{s.title}</h3>
+                <p className="mt-2 text-[15px] text-white/60">{s.body}</p>
+                <p className="mt-5 flex items-center gap-2 text-[13px] font-semibold text-bronze-light"><span className="h-1.5 w-1.5 bg-bronze" /> {s.note}</p>
+              </div>
             ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="border-t border-hairline bg-white py-14 md:py-20">
-        <div className="shell">
-          <SectionHeading title="ให้เราทำให้ตั้งแต่ต้นจนจบ" desc="ทีมสถาปนิกและวิศวกรในร้อยเอ็ดและจังหวัดใกล้เคียง" />
-          <div className="mt-8 grid gap-8 md:grid-cols-3 md:gap-6">
-            {SERVICES.map((s) => (
-              <Link key={s.title} href={s.href} className="group block">
-                <div className="relative aspect-[3/2] overflow-hidden bg-wash-2"><Image src={s.img} alt="" fill sizes="(max-width: 768px) 100vw, 420px" className="object-cover transition-transform duration-700 group-hover:scale-[1.04]" /></div>
-                <h3 className="mt-4 flex items-center gap-2 text-[21px] font-bold group-hover:text-bronze-dark">{s.title} <Icon name="arrow_forward" className="transition-transform group-hover:translate-x-1" /></h3>
-                <p className="mt-1 text-[16px] text-muted">{s.body}</p>
-                <p className="mt-2 text-[16px] font-semibold">{s.price}</p>
-              </Link>
+          </div>
+          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-6 text-[14px] text-white/70">
+            {[["verified", `ควบคุมงานโดยวิศวกรโยธา ${SITE.engineer} (${SITE.license})`], ["engineering", "สภาวิศวกร (Council of Engineers)"], ["gavel", "ถูกต้องตาม พ.ร.บ. ควบคุมอาคาร 2522"]].map(([i, t]) => (
+              <span key={t} className="flex items-center gap-2"><Icon name={i} className="text-bronze" />{t}</span>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="py-14 md:py-20">
+      {/* Custom design + estimator */}
+      <section className="py-16">
         <div className="shell grid items-center gap-10 lg:grid-cols-2">
           <div>
-            <h2 className="text-[28px] font-bold leading-[1.3] md:text-[36px]">อยากออกแบบใหม่ทั้งหลัง <span className="inline-block">ลองคิดราคาก่อนได้</span></h2>
-            <p className="mt-4 max-w-[52ch] text-[17px] text-muted">ใส่ประเภทและขนาดบ้าน ราคาค่าเขียนแบบจะขึ้นทันที ถ้าสนใจฝากเบอร์ไว้ สถาปนิกจะโทรกลับไปคุยรายละเอียด</p>
-            <Link href="/custom-design" className="btn btn-outline mt-6">ดูแพ็กเกจออกแบบ</Link>
+            <h2 className="mt-3 text-[28px] font-bold leading-snug md:text-[36px]">มีที่ดินเฉพาะ หรือต้องการออกแบบบ้านใหม่ตามฟังก์ชันของคุณ?</h2>
+            <p className="mt-4 text-muted">
+              ทีมสถาปนิก NATBUILD ให้บริการออกแบบบ้านเฉพาะบุคคล (Custom House Design) วางผังตามขนาดที่ดิน งบประมาณ และไลฟ์สไตล์ พร้อมพรีวิวโมเดล 3 มิติ
+              และทัวร์เสมือนจริงก่อนเริ่มเขียนแบบก่อสร้าง
+            </p>
+            <ul className="mt-6 space-y-2 text-[15.5px]">
+              <li className="flex items-center gap-2"><Icon name="schedule" className="text-bronze-dark" /> ระยะเวลาออกแบบ 30-45 วัน รวมการแก้ไขแบบ 3 ครั้ง</li>
+              <li className="flex items-center gap-2"><Icon name="video_call" className="text-bronze-dark" /> ประชุมออนไลน์ผ่าน Zoom พร้อมแชร์โมเดล 3D</li>
+            </ul>
+            <Link href="/custom-design" className="btn btn-outline mt-7">ดูแพ็กเกจรับออกแบบ <Icon name="arrow_forward" /></Link>
           </div>
           <QuickEstimator />
-        </div>
-      </section>
-
-      <section className="overflow-hidden bg-bronze">
-        <div className="shell flex flex-col-reverse items-center gap-10 pb-14 md:flex-row md:justify-between md:pb-0">
-          <div className="text-center md:py-20 md:text-left">
-            <h2 className="text-[36px] font-bold leading-[1.2] md:text-[56px]">มีที่ดินแล้ว<br />ให้เราช่วยยกบ้านขึ้น</h2>
-            <p className="mt-4 text-[17px] md:text-[19px]">เล่าขนาดที่ดินและงบให้ฟัง สถาปนิกจะโทรกลับไปคุย ไม่มีค่าใช้จ่าย</p>
-          </div>
-          <div className="crane-sign flex w-[250px] shrink-0 flex-col items-center md:mr-[6vw] md:w-[290px]">
-            <span className="h-16 w-2.5 border-x-2 border-ink md:h-36" aria-hidden="true" />
-            <Hook className="w-full" body="#fff" />
-            <Link href="/custom-design#booking" className="btn w-full bg-ink !min-h-[72px] !text-[20px] text-white hover:bg-white hover:text-ink">นัดปรึกษาฟรี <Icon name="arrow_forward" /></Link>
-          </div>
         </div>
       </section>
     </>

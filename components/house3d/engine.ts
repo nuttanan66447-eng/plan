@@ -4,7 +4,6 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { HouseLayout } from "@/lib/house-layout";
 import type { Plan } from "@/lib/types";
 import { buildHouse, floorY, STOREY, type House } from "./build";
-import { Construction } from "./construction";
 import { applySun, disposeScene } from "./sky";
 
 /** What the visitor is looking at: the whole house, one storey opened up, or the inside of a room. */
@@ -46,7 +45,6 @@ export class HouseEngine {
   private hour = 15;
   private lift: number[];
   private open: number[];
-  private dusk = 0;
   private yaw = 0;
   private pitch = 0;
   private dirty = 2;
@@ -54,15 +52,12 @@ export class HouseEngine {
   private visible = true;
   private tween: { from: Pose; to: Pose; t0: number; ms: number; hop: number; done: () => void } | null = null;
   private stop: (() => void)[] = [];
-  /** building story: where the page asks it to be, where it is now, and how the crane load swings */
-  private story: { site: Construction; want: number; now: number; sway: number; speed: number; t: number } | null = null;
   private calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Throws when WebGL is unavailable. */
-  constructor(private el: HTMLElement, plan: Plan, private layout: HouseLayout, private events: EngineEvents, opts: { story?: boolean } = {}) {
-    const phone = window.matchMedia("(max-width: 767px)").matches;
+  constructor(private el: HTMLElement, plan: Plan, private layout: HouseLayout, private events: EngineEvents) {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio, opts.story && phone ? 1.5 : 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
@@ -84,7 +79,7 @@ export class HouseEngine {
     this.scene.fog = new THREE.Fog("#ffffff", this.span * 2.2, this.span * 4.5);
 
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(opts.story && phone ? 1024 : 2048);
+    this.sun.shadow.mapSize.setScalar(2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     const reach = Math.hypot(h.lotW, h.lotD) / 2 + 2;
@@ -106,13 +101,6 @@ export class HouseEngine {
     c.addEventListener("start", () => this.events.onTouch());
     // one finger sideways turns the house, up/down still scrolls the page; two fingers zoom
     r.domElement.style.touchAction = "pan-y";
-
-    if (opts.story) {
-      r.localClippingEnabled = true;
-      const site = new Construction(this.scene, h, layout, () => (this.dirty = 2));
-      this.story = { site, want: 0, now: 0, sway: 0, speed: 0, t: 0 };
-      this.stop.push(() => site.dispose());
-    }
 
     this.setHour(this.hour);
     const ro = new ResizeObserver(() => this.resize());
@@ -223,7 +211,7 @@ export class HouseEngine {
 
   private limits() {
     const d = this.camera.position.distanceTo(this.controls.target);
-    this.controls.enabled = !this.building;
+    this.controls.enabled = true;
     this.controls.minDistance = d * 0.35;
     this.controls.maxDistance = d * 1.6;
     this.controls.minPolarAngle = 0;
@@ -236,76 +224,10 @@ export class HouseEngine {
     return this.camera.position.clone().addScaledVector(dir, 2.5);
   }
 
-  /* ---------- building story ---------- */
-
-  /** True when the scene only shows the house going up: no turning, no picking. */
-  get building() {
-    return this.story != null;
-  }
-  /** Ask for moment q (0 = empty plot, 1 = finished) of the building story; the scene catches up smoothly. */
-  setBuild(q: number, instant = false) {
-    const s = this.story;
-    if (!s) return;
-    s.want = clamp01(q);
-    if (instant) {
-      s.now = s.want;
-      s.sway = s.speed = 0;
-      s.t = 0;
-    }
-    this.dirty = 2;
-  }
-
-  /** Text sits beside the scene on wide screens and above it on phones, so the picture moves out of its way. */
-  /** After the house is finished: k = 0 is the afternoon the story ends on, 1 is nightfall. */
-  setDusk(k: number) {
-    if (!this.story || this.dusk === k) return;
-    this.dusk = k;
-    this.setHour(9 + 7 * this.story.now + 2 * k);
-  }
-  private shift() {
-    const w = this.el.clientWidth, h = this.el.clientHeight;
-    if (!w || !h) return;
-    const wide = w >= 1024;
-    this.camera.setViewOffset(w, h, wide ? -w * 0.19 : 0, wide ? 34 : -h * 0.155, w, h);
-  }
-
-  private storyPose(q: number): Pose {
-    const home = this.pose(HOME), W = this.layout.width, D = this.layout.depth;
-    const e = ease(clamp01((q - 0.02) / 0.95));
-    const a = -0.62 + (Math.atan2(0.72, 1) + 0.62) * e;
-    const dir = new THREE.Vector3(Math.sin(a), 0.2 + 0.19 * Math.sin(Math.PI * Math.min(1, e * 1.25)) + 0.14 * e, Math.cos(a));
-    const top = this.house.height + 7 * (1 - 0.7 * e);
-    const box = new THREE.Box3(new THREE.Vector3(-W / 2 - 1.5, 0, -D / 2 - 1), new THREE.Vector3(W / 2 + 1.5, top, D / 2 + 1));
-    const narrow = this.camera.aspect < 1;
-    return { ...home, ...this.fit(box, dir, 36, narrow ? 1 : 0.86) };
-  }
-
-  private play(now: number) {
-    const s = this.story!;
-    const first = s.t === 0, dt = first ? 1 : Math.min(0.05, (now - s.t) / 1000);
-    s.t = now;
-    const before = s.now;
-    s.now += (s.want - s.now) * (1 - Math.exp(-dt * 5));
-    if (Math.abs(s.want - s.now) < 0.0004) s.now = s.want;
-    // the load lags behind the hook and swings out after it stops
-    const push = first ? 0 : ((s.now - before) / dt) * 0.9;
-    s.speed += (-s.sway * 14 - s.speed * 2.2 - push) * dt;
-    s.sway = THREE.MathUtils.clamp(s.sway + s.speed * dt, -0.16, 0.16);
-    const p = this.storyPose(s.now), k = first ? 1 : 1 - Math.exp(-dt * 7);
-    const pos = this.camera.position.clone().lerp(p.pos, k), target = this.controls.target.clone().lerp(p.target, k);
-    const near = pos.distanceTo(p.pos) < 0.02;
-    const still = near && s.now === s.want && Math.abs(s.sway) + Math.abs(s.speed) < 0.002;
-    if (still && !first) return;
-    this.apply({ ...p, pos, target });
-    this.setHour(9 + 7 * s.now + 2 * this.dusk);
-    s.site.set(s.now, s.sway);
-    this.dirty = 2;
-  }
-
   /* ---------- settings ---------- */
 
   setAuto(on: boolean) {
-    this.controls.autoRotate = on && !this.calm && this.view.floor == null && !this.moving && !this.building;
+    this.controls.autoRotate = on && !this.calm && this.view.floor == null && !this.moving;
     this.dirty = 2;
   }
   setWheel(on: boolean) {
@@ -407,7 +329,7 @@ export class HouseEngine {
     const ray = new THREE.Raycaster();
     let down: { x: number; y: number; px: number; py: number; id: number } | null = null;
     const hitAt = (e: PointerEvent): number | null => {
-      if (this.building || this.moving || this.view.room != null) return null;
+      if (this.moving || this.view.room != null) return null;
       const b = dom.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), this.camera);
       const list = this.view.floor == null ? this.house.levels.map((l) => l.hull) : this.house.levels[this.view.floor].rooms.map((r) => r.pick);
@@ -474,10 +396,6 @@ export class HouseEngine {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    if (this.story) {
-      this.shift();
-      this.story.t = 0; // snap to the new framing
-    }
     // re-frame, unless mid-flight or the visitor is standing in a room
     if (this.tween) this.tween.to = this.pose(this.view);
     else if (this.view.room == null) {
@@ -491,8 +409,7 @@ export class HouseEngine {
     this.raf = requestAnimationFrame(this.loop);
     if (!this.visible) return;
     const w = this.tween;
-    if (this.building) this.play(now);
-    else if (w) {
+    if (w) {
       const t = clamp01((now - w.t0) / w.ms), k = ease(t);
       // storeys clear the way first, then the camera arrives
       const parts = ease(clamp01(t * 1.35));
