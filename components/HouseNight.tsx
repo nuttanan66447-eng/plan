@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { FloorPhoto } from "@/lib/photo-floors";
 import { Icon } from "./Icon";
 
@@ -18,24 +18,32 @@ export function HouseNight({ house, show = 1, load = true }: { house: NightHouse
   const router = useRouter();
   const [floor, setFloor] = useState(floors.length - 1);
   const [inside, setInside] = useState(false);
-  const [pan, setPan] = useState(0);
-  const drag = useRef<{ from: number; pan: number } | null>(null);
+  /** direction faced inside, as a share of the panorama; it keeps counting past 0 and 1 so turning never jumps back */
+  const [look, setLook] = useState(0);
+  const [turning, setTurning] = useState(false);
+  const drag = useRef<{ from: number; look: number; span: number } | null>(null);
   const timer = useRef(0);
   // night falls first, then the lights of the house come on
   const lit = Math.min(1, Math.max(0, (show - 0.35) / 0.65));
   const live = show > 0.5;
-  const spot = photo.floors[floor], info = floors[floor];
+  const spot = photo.floors[floor], info = floors[floor], home = spot.interior;
 
   useEffect(() => { if (!live) setInside(false); }, [live]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const enter = () => {
     const href = `/plans/${house.code}?floor=${floor + 1}`;
-    if (!spot.interior && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return router.push(href);
-    setPan(0);
+    if (!home && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return router.push(href);
+    setLook(home?.rooms[0].at ?? 0);
     setInside(true);
-    if (!spot.interior) timer.current = window.setTimeout(() => router.push(href), 1000);
+    if (!home) timer.current = window.setTimeout(() => router.push(href), 1000);
   };
+  /** the short way round to a room */
+  const turnTo = (at: number) => setLook((l) => at + Math.round(l - at));
+  const away = (at: number) => Math.abs(look - at - Math.round(look - at));
+  const room = home?.rooms.reduce((a, b) => (away(b.at) < away(a.at) ? b : a));
+
+  const letGo = () => { drag.current = null; setTurning(false); };
 
   const points = (o: [number, number][]) => o.map((p) => p.join(",")).join(" ");
   const left = (Math.min(...spot.outline.map((p) => p[0])) / photo.width) * 100;
@@ -60,9 +68,9 @@ export function HouseNight({ house, show = 1, load = true }: { house: NightHouse
           </defs>
           {photo.floors.map((f, i) => (
             <g key={i} className="transition-opacity duration-500" style={{ opacity: i === floor ? 1 : 0 }}>
-              <rect width={photo.width} height={photo.height} fill="#0b1322" opacity="0.42" mask={`url(#night-rest-${i})`} />
+              <rect width={photo.width} height={photo.height} fill="#0b1322" opacity="0.24" mask={`url(#night-rest-${i})`} />
               {load && <g mask={`url(#night-lit-${i})`}><image href={house.image} width={photo.width} height={photo.height} filter="url(#night-warm)" /></g>}
-              <polygon points={points(f.outline)} fill="none" stroke="#ffdc93" strokeWidth="1.6" strokeLinejoin="round" opacity="0.85" />
+              <polygon points={points(f.outline)} fill="none" stroke="#ffdc93" strokeWidth="1.4" strokeLinejoin="round" opacity="0.5" />
             </g>
           ))}
           {photo.floors.map((f, i) => (
@@ -73,20 +81,26 @@ export function HouseNight({ house, show = 1, load = true }: { house: NightHouse
       </div>
 
       {/* the inside, reached through the window */}
-      {spot.interior && (
-        <div className={`absolute inset-0 transition-[opacity,scale] duration-[900ms] ease-out ${inside ? "opacity-100 delay-500" : "pointer-events-none scale-110 opacity-0"}`} inert={!inside}>
+      {home && room && (
+        <div className={`absolute inset-0 transition-[opacity,scale] duration-[900ms] ease-out ${inside ? "opacity-100 delay-[650ms]" : "pointer-events-none scale-110 opacity-0"}`} inert={!inside}>
           {load && live && (
-            <div role="img" aria-label={`ภาพตัวอย่างภายในชั้น ${floor + 1}`} className="absolute inset-0 cursor-grab touch-pan-y select-none active:cursor-grabbing"
-              style={{ backgroundImage: `url(${spot.interior})`, backgroundSize: "auto 104%", backgroundRepeat: "repeat-x", backgroundPosition: `calc(50% + ${pan}px) 50%` }}
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { from: e.clientX, pan }; }}
-              onPointerMove={(e) => drag.current && setPan(drag.current.pan + e.clientX - drag.current.from)}
-              onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} />
+            <div role="img" aria-label={`ภาพตัวอย่างภายในชั้น ${floor + 1}`} className="absolute inset-0 house-night-room"
+              data-turning={turning}
+              style={{ backgroundImage: `url(${home.image})`, "--w": `calc(150cqh * ${home.ratio})`, "--look": look } as CSSProperties}
+              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { from: e.clientX, look, span: e.currentTarget.clientHeight * 1.5 * home.ratio }; setTurning(true); }}
+              onPointerMove={(e) => drag.current && setLook(drag.current.look - (e.clientX - drag.current.from) / drag.current.span)}
+              onPointerUp={letGo} onPointerCancel={letGo} />
           )}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0d131d]/90 to-transparent pb-5 pt-24 lg:pb-8">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0d131d]/95 via-[#0d131d]/60 to-transparent pb-5 pt-28 lg:pb-8">
             <div className="shell flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-[26px] font-bold lg:text-[36px]">ภายในชั้น {floor + 1}</p>
-                <p className="mt-1 text-[15px] text-white/80 lg:text-[17px]">ภาพตัวอย่างการตกแต่ง ลากซ้ายขวาเพื่อดูรอบห้อง</p>
+                <p key={room.name} className="animate-fade-up text-[28px] font-bold leading-tight lg:text-[44px]" aria-live="polite">{room.name}</p>
+                <p className="mt-1 text-[15px] text-white/80 lg:text-[17px]">ภาพตัวอย่างการตกแต่งชั้น {floor + 1} ลากซ้ายขวาเพื่อดูรอบห้อง</p>
+                <div className="pointer-events-auto mt-3 flex flex-wrap gap-1.5" role="group" aria-label="เลือกห้อง">
+                  {home.rooms.map((r) => (
+                    <button key={r.name} type="button" aria-pressed={r === room} onClick={() => turnTo(r.at)} className={`min-h-[42px] rounded-full border px-4 text-[15px] font-semibold backdrop-blur-md ${r === room ? "house-night-gold border-transparent" : "border-white/35 bg-black/30 hover:bg-white/20"}`}>{r.name}</button>
+                  ))}
+                </div>
               </div>
               <div className="pointer-events-auto flex flex-wrap gap-2.5">
                 <button type="button" onClick={() => setInside(false)} className="house-night-btn border border-white/40 bg-white/10 backdrop-blur-md hover:bg-white/20"><Icon name="arrow_back" /> ออกมาดูทั้งหลัง</button>
@@ -96,6 +110,9 @@ export function HouseNight({ house, show = 1, load = true }: { house: NightHouse
           </div>
         </div>
       )}
+
+      {/* warm light washes over the cut from outside to inside */}
+      {inside && <div className="house-night-flash" aria-hidden="true" />}
 
       <div className={`house-night-card transition-[opacity,translate] duration-500 ${inside || show < 0.8 ? "pointer-events-none translate-x-6 opacity-0" : ""}`} inert={inside}>
         <h2 className="text-[22px] font-bold lg:text-[28px]">เลือกชั้นที่อยากดู</h2>

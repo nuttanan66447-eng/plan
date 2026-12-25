@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BuildStory } from "@/components/BuildStory";
+import { Hook } from "@/components/CraneOpening";
 import { Icon } from "@/components/Icon";
 import { PlanCard } from "@/components/PlanCard";
 import { PlanFinder } from "@/components/PlanFinder";
@@ -161,6 +162,20 @@ export default async function Home() {
             <Link href="/custom-design" className="btn btn-outline mt-6">ดูแพ็กเกจออกแบบ</Link>
           </div>
           <QuickEstimator />
+        </div>
+      </section>
+
+      <section className="overflow-hidden bg-bronze">
+        <div className="shell flex flex-col-reverse items-center gap-10 pb-14 md:flex-row md:justify-between md:pb-0">
+          <div className="text-center md:py-20 md:text-left">
+            <h2 className="text-[36px] font-bold leading-[1.2] md:text-[56px]">มีที่ดินแล้ว<br />ให้เราช่วยยกบ้านขึ้น</h2>
+            <p className="mt-4 text-[17px] md:text-[19px]">เล่าขนาดที่ดินและงบให้ฟัง สถาปนิกจะโทรกลับไปคุย ไม่มีค่าใช้จ่าย</p>
+          </div>
+          <div className="crane-sign flex w-[250px] shrink-0 flex-col items-center md:mr-[6vw] md:w-[290px]">
+            <span className="h-16 w-2.5 border-x-2 border-ink md:h-36" aria-hidden="true" />
+            <Hook className="w-full" body="#fff" />
+            <Link href="/custom-design#booking" className="btn w-full bg-ink !min-h-[72px] !text-[20px] text-white hover:bg-white hover:text-ink">นัดปรึกษาฟรี <Icon name="arrow_forward" /></Link>
+          </div>
         </div>
       </section>
     </>
