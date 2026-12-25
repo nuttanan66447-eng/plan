@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NAV, SITE } from "@/lib/site";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
@@ -11,146 +11,117 @@ export function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
+  const [more, setMore] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const moreBox = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setOpen(false);
+    setMore(false);
     setSearchOpen(false);
   }, [pathname]);
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
   }, [open]);
+  useEffect(() => {
+    if (!more && !open) return;
+    const outside = (e: PointerEvent) => !moreBox.current?.contains(e.target as Node) && setMore(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMore(false);
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [more, open]);
 
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const isActive = (href: string) => pathname.startsWith(href);
   const search = (e: React.FormEvent) => {
     e.preventDefault();
+    setOpen(false);
+    setSearchOpen(false);
     router.push(q.trim() ? `/plans?q=${encodeURIComponent(q.trim())}` : "/plans");
   };
+  const main = NAV.filter((n) => !n.more), extra = NAV.filter((n) => n.more);
+  const link = (on: boolean) => `relative flex h-full items-center gap-1 whitespace-nowrap px-3.5 text-[16px] font-medium transition-colors xl:px-4 ${on ? "text-bronze-dark" : "text-ink hover:text-bronze-dark"}`;
 
   return (
     <header className="sticky top-0 z-50">
       <div className="bg-ink text-on-ink">
-        <div className="shell flex h-9 items-center justify-between gap-4 text-[11px] tracking-wide">
-          <p className="flex min-w-0 items-center gap-2">
-            <span className="inline-block h-1.5 w-1.5 shrink-0 bg-bronze" />
-            <span className="truncate">
-              บริการเขียนแบบยื่นขออนุญาตก่อสร้างครบวงจร พร้อมรายการคำนวณโครงสร้างวิศวกร และภาพ 3D Interactive
-            </span>
-          </p>
-          <div className="hidden items-center gap-6 text-white/70 md:flex">
-            <Link href="/track" className="flex items-center gap-1.5 hover:text-white">
-              <Icon name="local_shipping" className="text-bronze" /> ติดตามคำสั่งซื้อ
-            </Link>
-            <span className="hidden items-center gap-1.5 xl:flex">
-              <Icon name="verified" className="text-bronze" /> วิศวกรโยธา ใบอนุญาต {SITE.license}
-            </span>
-            <a href={SITE.phoneHref} className="flex items-center gap-1.5 hover:text-white">
-              <Icon name="call" className="text-bronze" /> HOTLINE: {SITE.phone}
-            </a>
-            <Link href="/admin" className="flex items-center gap-1.5 border-l border-white/15 pl-6 hover:text-white">
-              <Icon name="badge" className="text-bronze" /> สำหรับเจ้าหน้าที่
-            </Link>
-          </div>
-          <Link href="/admin" className="flex shrink-0 items-center gap-1 text-white/70 hover:text-white md:hidden" aria-label="สำหรับเจ้าหน้าที่">
-            <Icon name="badge" className="text-bronze" /> เจ้าหน้าที่
-          </Link>
+        <div className="shell flex h-8 items-center justify-between gap-4 text-[13px] lg:h-9 lg:text-[14px]">
+          <a href={SITE.phoneHref} className="flex items-center gap-1.5 whitespace-nowrap hover:text-white"><Icon name="call" className="text-bronze" /> {SITE.phone}</a>
+          <p className="mr-auto hidden text-white/70 md:block">{SITE.hours}</p>
+          <Link href="/track" className="hidden items-center gap-1.5 hover:text-white md:flex"><Icon name="local_shipping" className="text-bronze" /> ติดตามคำสั่งซื้อ</Link>
+          <Link href="/admin" className="flex items-center gap-1.5 whitespace-nowrap hover:text-white"><Icon name="badge" className="text-bronze" /> สำหรับเจ้าหน้าที่</Link>
         </div>
       </div>
 
-      <div className="relative border-b border-hairline bg-white/95 backdrop-blur-md">
-        <div className="shell flex h-[72px] items-center gap-6">
+      <div className="relative border-b border-hairline bg-white">
+        <div className="shell flex h-16 items-center gap-4 lg:h-[72px]">
           <Logo />
-          <nav className="ml-auto hidden items-center gap-0.5 xl:flex" aria-label="เมนูหลัก">
-            {NAV.filter((n) => n.href !== "/").map((n) => (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={`relative px-2 py-2 text-[13px] font-medium whitespace-nowrap transition-colors ${
-                  isActive(n.href) ? "text-bronze-dark" : "text-ink hover:text-bronze-dark"
-                }`}
-              >
-                {/* shorter labels until there is room for the full ones */}
-                {n.short ? <><span className="2xl:hidden">{n.short}</span><span className="hidden 2xl:inline">{n.label}</span></> : n.label}
-                {isActive(n.href) && <span className="absolute inset-x-2 -bottom-[17px] h-0.5 bg-bronze" />}
+          <nav className="ml-auto hidden h-full lg:flex" aria-label="เมนูหลัก">
+            {main.map((n) => (
+              <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined} className={link(isActive(n.href))}>
+                {n.label}
+                {isActive(n.href) && <span className="absolute inset-x-3.5 bottom-0 h-[3px] bg-bronze" />}
               </Link>
             ))}
+            <div ref={moreBox} className="relative">
+              <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className={link(extra.some((n) => isActive(n.href)))}>
+                อื่นๆ <Icon name="expand_more" className={`transition-transform ${more ? "rotate-180" : ""}`} />
+              </button>
+              {more && (
+                <div className="absolute right-0 top-full w-60 border border-hairline bg-white py-2 shadow-[0_18px_40px_-16px_rgba(30,35,42,.35)] animate-fade-up">
+                  {extra.map((n) => <Link key={n.href} href={n.href} onClick={() => setMore(false)} className={`block px-5 py-2.5 text-[16px] hover:bg-wash ${isActive(n.href) ? "font-semibold text-bronze-dark" : ""}`}>{n.label}</Link>)}
+                </div>
+              )}
+            </div>
           </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-2">
-            <button
-              type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-expanded={searchOpen}
-              aria-label="ค้นหาแบบบ้าน"
-              className={`hidden h-10 w-10 place-items-center border xl:grid ${searchOpen ? "border-ink bg-ink text-white" : "border-hairline hover:border-ink"}`}
-            >
-              <Icon name={searchOpen ? "close" : "search"} className="text-[20px]" />
+          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+            <button type="button" onClick={() => setSearchOpen((v) => !v)} aria-expanded={searchOpen} aria-label={searchOpen ? "ปิดการค้นหา" : "ค้นหาแบบบ้าน"} className="hidden h-11 w-11 place-items-center hover:bg-wash lg:grid">
+              <Icon name={searchOpen ? "close" : "search"} className="text-[23px]" />
             </button>
-            <Link href="/custom-design#booking" className="btn btn-bronze btn-sm hidden sm:inline-flex">
-              ปรึกษาสถาปนิกฟรี
-            </Link>
-            <button
-              className="grid h-10 w-10 place-items-center border border-hairline xl:hidden"
-              onClick={() => setOpen((v) => !v)}
-              aria-expanded={open}
-              aria-label={open ? "ปิดเมนู" : "เปิดเมนู"}
-            >
-              <Icon name={open ? "close" : "menu"} className="text-[22px]" />
+            <Link href="/custom-design#booking" className="btn btn-bronze btn-sm hidden sm:inline-flex">ปรึกษาฟรี</Link>
+            <button type="button" className="grid h-11 w-11 place-items-center border border-line-strong lg:hidden" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? "ปิดเมนู" : "เปิดเมนู"}>
+              <Icon name={open ? "close" : "menu"} className="text-[24px]" />
             </button>
           </div>
         </div>
         {searchOpen && (
-          <div className="absolute inset-x-0 top-full hidden border-b border-hairline bg-white shadow-[0_4px_0_0_rgba(30,35,42,.06)] xl:block">
+          <div className="absolute inset-x-0 top-full hidden border-b border-hairline bg-white shadow-[0_18px_40px_-20px_rgba(30,35,42,.35)] lg:block">
             <form onSubmit={search} className="shell flex items-center gap-3 py-3" role="search">
-              <Icon name="search" className="text-[20px] text-muted" />
-              <input
-                autoFocus
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="ค้นหารหัสแบบ ชื่อแบบ หรือสไตล์ เช่น AP-NORDIC, มินิมอล, 2 ชั้น"
-                aria-label="ค้นหาแบบบ้าน"
-                className="flex-1 bg-transparent py-2 text-[15px] outline-none"
-              />
-              <button className="btn btn-primary btn-sm">ค้นหาแบบ</button>
+              <Icon name="search" className="text-[22px] text-muted" />
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="พิมพ์ชื่อหรือรหัสแบบบ้าน เช่น มินิมอล, AP-MODERN" aria-label="ค้นหาแบบบ้าน" className="flex-1 bg-transparent py-2 text-[17px] outline-none" />
+              <button className="btn btn-primary btn-sm">ค้นหา</button>
             </form>
           </div>
         )}
       </div>
 
       {open && (
-        <div className="fixed inset-x-0 top-[109px] bottom-0 z-40 overflow-y-auto bg-white xl:hidden">
-          <form onSubmit={search} className="shell mt-4 flex border border-hairline bg-wash" role="search">
-            <Icon name="search" className="ml-3 self-center text-muted" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="ค้นหารหัสแบบ ชื่อแบบ"
-              aria-label="ค้นหาแบบบ้าน"
-              className="w-full bg-transparent px-2 py-3 text-[15px] outline-none"
-            />
-          </form>
-          <nav className="shell mt-2 flex flex-col" aria-label="เมนูมือถือ">
-            {NAV.map((n, i) => (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={`flex items-center justify-between border-b border-hairline py-4 text-[17px] font-medium ${
-                  isActive(n.href) ? "text-bronze-dark" : ""
-                }`}
-              >
-                <span>
-                  <span className="mr-3 font-mono text-[11px] text-subtle">{String(i + 1).padStart(2, "0")}</span>
-                  {n.label}
-                </span>
-                <Icon name="arrow_forward" />
+        <div className="fixed inset-x-0 bottom-0 top-[var(--header)] z-40 overflow-y-auto bg-white pb-20 lg:hidden">
+          <div className="shell pt-4">
+            <form onSubmit={search} className="flex border border-line-strong" role="search">
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาแบบบ้าน" aria-label="ค้นหาแบบบ้าน" className="min-w-0 flex-1 bg-transparent px-4 py-3 text-[16px] outline-none" />
+              <button className="grid w-12 place-items-center bg-ink text-white" aria-label="ค้นหา"><Icon name="search" className="text-[22px]" /></button>
+            </form>
+          </div>
+          <nav className="shell mt-2" aria-label="เมนูมือถือ">
+            {main.map((n) => (
+              <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className={`flex items-center justify-between border-b border-hairline py-4 text-[19px] font-semibold ${isActive(n.href) ? "text-bronze-dark" : ""}`}>
+                {n.label} <Icon name="chevron_right" className="text-muted" />
               </Link>
             ))}
+            <div className="grid grid-cols-2 gap-x-4 py-3">
+              {extra.map((n) => <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className={`py-2.5 text-[16px] ${isActive(n.href) ? "font-semibold text-bronze-dark" : "text-ink-3"}`}>{n.label}</Link>)}
+            </div>
           </nav>
-          <div className="shell my-6 grid gap-3">
-            <Link href="/custom-design#booking" className="btn btn-bronze">ปรึกษาสถาปนิกฟรี</Link>
-            <a href={SITE.phoneHref} className="btn btn-outline"><Icon name="call" /> โทร {SITE.phone}</a>
-            <Link href="/admin" className="btn btn-outline"><Icon name="badge" /> สำหรับเจ้าหน้าที่</Link>
-          </div>
+          <div className="shell"><Link href="/custom-design#booking" onClick={() => setOpen(false)} className="btn btn-bronze w-full">ปรึกษาสถาปนิกฟรี</Link></div>
         </div>
       )}
     </header>

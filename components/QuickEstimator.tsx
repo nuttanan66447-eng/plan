@@ -36,11 +36,11 @@ export function QuickEstimator() {
       </div>
       <input type="range" min={60} max={1000} step={10} value={Math.min(area, 1000)} onChange={(e) => setArea(Number(e.target.value))}
         className="mt-5 w-full accent-[#c59b27]" aria-label="ปรับพื้นที่ใช้สอย" />
-      <div className="flex justify-between text-[11px] text-subtle"><span>60 ตร.ม.</span><span>{num(area)} ตร.ม.</span><span>1,000 ตร.ม.</span></div>
+      <div className="flex justify-between text-[12.5px] text-subtle"><span>60 ตร.ม.</span><span>{num(area)} ตร.ม.</span><span>1,000 ตร.ม.</span></div>
       <div className="mt-5 flex items-center justify-between gap-4 bg-ink p-5 text-white">
         <div>
           <p className="label-tech text-bronze-light">ประมาณการค่าบริการเขียนแบบครบชุด</p>
-          <p className="mt-1 text-[12px] text-white/60">รวมสถาปัตย์ โครงสร้าง ไฟฟ้า สุขาภิบาล BOQ และยื่นอนุญาต</p>
+          <p className="mt-1 text-[13px] text-white/60">รวมสถาปัตย์ โครงสร้าง ไฟฟ้า สุขาภิบาล BOQ และยื่นอนุญาต</p>
         </div>
         <p className="font-display text-[30px] font-bold text-bronze">{baht(fee)}</p>
       </div>

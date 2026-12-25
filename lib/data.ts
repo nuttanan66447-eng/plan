@@ -1,3 +1,4 @@
+import { BUDGET_RANGE } from "./format";
 import { publicClient } from "./supabase/public";
 import type { BoqItem, Course, Plan, PlanStyle, Product, Project, Review } from "./types";
 
@@ -14,14 +15,7 @@ export interface PlanFilters {
   page?: number;
 }
 
-export const PAGE_SIZE = 6;
-
-const BUDGETS = {
-  compact: [0, 3],
-  popular: [3, 5],
-  luxury: [5, 8],
-  mansion: [8, 999],
-} as const;
+export const PAGE_SIZE = 12;
 
 export async function listPlans(f: PlanFilters = {}) {
   const sb = publicClient();
@@ -40,7 +34,7 @@ export async function listPlans(f: PlanFilters = {}) {
   if (f.land === "m") q = q.gte("min_land_sqwa", 50).lte("min_land_sqwa", 100);
   if (f.land === "l") q = q.gt("min_land_sqwa", 100);
   if (f.budget) {
-    const [lo, hi] = BUDGETS[f.budget];
+    const { min: lo, max: hi } = BUDGET_RANGE[f.budget];
     q = q.gte("build_cost_min", lo).lt("build_cost_min", hi);
   }
   if (f.features?.length) q = q.contains("features", f.features);
@@ -88,6 +82,15 @@ export async function allPlanCodes() {
   if (!sb) return [] as { code: string; name_en: string }[];
   const { data } = await sb.from("plans").select("code,name_en").eq("is_published", true).order("sort_order");
   return (data ?? []) as { code: string; name_en: string }[];
+}
+
+export type PlanIndex = Pick<Plan, "code" | "storeys" | "bedrooms" | "build_cost_min" | "price" | "style" | "image">;
+/** Just enough of every plan to filter and count them in the browser. */
+export async function planIndex() {
+  const sb = publicClient();
+  if (!sb) return [] as PlanIndex[];
+  const { data } = await sb.from("plans").select("code,storeys,bedrooms,build_cost_min,price,style,image").eq("is_published", true).order("sort_order");
+  return (data ?? []) as PlanIndex[];
 }
 
 export async function planStats() {

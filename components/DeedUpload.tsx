@@ -40,12 +40,12 @@ export function DeedUpload({ needed = false }: { needed?: boolean }) {
   return (
     <div className={`mt-3 border border-dashed bg-white p-3 ${needed ? "border-ink" : "border-hairline"}`}>
       <input type="hidden" name="deed_files" value={files.map((f) => f.path).join("|")} />
-      <p className="flex items-center gap-2 text-[13px] font-semibold"><Icon name="description" className="text-bronze-dark" /> แนบโฉนดที่ดิน (รูปถ่ายหรือ PDF) <span className={`text-[11px] ${needed ? "text-bronze-dark" : "font-normal text-muted"}`}>{needed ? "— ใช้เขียนผังบริเวณ" : "— ไม่บังคับ"}</span></p>
-      <p className="mt-0.5 text-[11.5px] text-muted">ใช้วางผังบ้านให้เข้ากับแปลงที่ดิน{needed ? " และเขียนผังบริเวณ" : ""} • ถ่ายให้เห็นเลขที่โฉนด ขนาด และรูปแปลงชัดเจน (ด้านหน้า-หลัง) • สูงสุด {MAX} ไฟล์ ไฟล์ละไม่เกิน 10MB • เห็นได้เฉพาะเจ้าหน้าที่ • ยังไม่สะดวก แนบภายหลังทาง LINE ได้</p>
+      <p className="flex items-center gap-2 text-[14px] font-semibold"><Icon name="description" className="text-bronze-dark" /> แนบโฉนดที่ดิน (รูปถ่ายหรือ PDF) <span className={`text-[12.5px] ${needed ? "text-bronze-dark" : "font-normal text-muted"}`}>{needed ? "— ใช้เขียนผังบริเวณ" : "— ไม่บังคับ"}</span></p>
+      <p className="mt-0.5 text-[13px] text-muted">ใช้วางผังบ้านให้เข้ากับแปลงที่ดิน{needed ? " และเขียนผังบริเวณ" : ""} • ถ่ายให้เห็นเลขที่โฉนด ขนาด และรูปแปลงชัดเจน (ด้านหน้า-หลัง) • สูงสุด {MAX} ไฟล์ ไฟล์ละไม่เกิน 10MB • เห็นได้เฉพาะเจ้าหน้าที่ • ยังไม่สะดวก แนบภายหลังทาง LINE ได้</p>
       {files.length > 0 && (
         <ul className="mt-2 space-y-1">
           {files.map((f) => (
-            <li key={f.path} className="flex items-center gap-2 bg-[#f1f8f3] px-2 py-1.5 text-[12.5px] text-success">
+            <li key={f.path} className="flex items-center gap-2 bg-[#f1f8f3] px-2 py-1.5 text-[14px] text-success">
               <Icon name="check_circle" /> <span className="min-w-0 flex-1 truncate">{f.name}</span>
               <button type="button" onClick={() => setFiles((x) => x.filter((y) => y.path !== f.path))} className="text-muted hover:text-danger" aria-label={`เอา ${f.name} ออก`}><Icon name="close" /></button>
             </li>
@@ -58,7 +58,7 @@ export function DeedUpload({ needed = false }: { needed?: boolean }) {
           <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         </label>
       )}
-      {err && <p className="mt-1 text-[12px] text-danger" role="alert">{err}</p>}
+      {err && <p className="mt-1 text-[13px] text-danger" role="alert">{err}</p>}
     </div>
   );
 }

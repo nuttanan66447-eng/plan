@@ -29,26 +29,25 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   return (
     <section className="py-10">
       <div className="shell">
-        <p className="eyebrow">Plan Comparison Sheet</p>
         <h1 className="mt-2 text-[28px] font-bold md:text-[34px]">ตารางเปรียบเทียบแบบบ้าน</h1>
         {plans.length < 2 ? (
           <div className="card mt-6 flex flex-col items-center gap-3 p-12 text-center">
             <Icon name="compare_arrows" className="text-[40px] text-subtle" />
             <p className="text-[16px] font-bold">เลือกแบบบ้านอย่างน้อย 2 แบบเพื่อเปรียบเทียบ</p>
-            <p className="text-[13.5px] text-muted">กดปุ่ม “เทียบ” บนการ์ดแบบบ้านในคลังแบบ (สูงสุด 3 แบบ)</p>
+            <p className="text-[14.5px] text-muted">กดปุ่ม “เทียบ” บนการ์ดแบบบ้านในคลังแบบ (สูงสุด 3 แบบ)</p>
             <Link href="/plans" className="btn btn-primary btn-sm mt-2">ไปที่คลังแบบบ้าน</Link>
           </div>
         ) : (
           <div className="mt-6 overflow-x-auto border border-hairline bg-white">
-            <table className="w-full min-w-[720px] border-collapse text-[13.5px]">
+            <table className="w-full min-w-[720px] border-collapse text-[14.5px]">
               <thead>
                 <tr>
-                  <th className="w-48 border-b border-hairline bg-wash p-4 text-left align-bottom label-tech text-muted">Specification</th>
+                  <th className="w-48 border-b border-hairline bg-wash p-4 text-left align-bottom label-tech text-muted">รายละเอียด</th>
                   {plans.map((p) => (
                     <th key={p.code} className="border-b border-l border-hairline p-4 text-left align-top font-normal">
                       <div className="relative aspect-[16/10] overflow-hidden"><Image src={p.image} alt={p.name_en} fill sizes="320px" className="object-cover" /></div>
                       <p className="mt-3 text-[16px] font-bold">{p.code}</p>
-                      <p className="text-[12.5px] text-muted">{p.name_en}</p>
+                      <p className="text-[14px] text-muted">{p.name_en}</p>
                       <Link href={`/plans/${p.code}`} className="btn btn-primary btn-sm mt-3 w-full">ดูรายละเอียด</Link>
                     </th>
                   ))}
@@ -59,7 +58,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                   const best = r.best?.(plans);
                   return (
                     <tr key={r.label}>
-                      <th scope="row" className="border-b border-hairline bg-wash p-4 text-left text-[12.5px] font-semibold text-ink-3">{r.label}</th>
+                      <th scope="row" className="border-b border-hairline bg-wash p-4 text-left text-[14px] font-semibold text-ink-3">{r.label}</th>
                       {plans.map((p) => (
                         <td key={p.code} className={`border-b border-l border-hairline p-4 ${best === p.code ? "bg-bronze-wash" : ""}`}>
                           <span className="flex items-center gap-2">{r.get(p)}{best === p.code && <Icon name="star" fill className="text-bronze" />}</span>
@@ -70,7 +69,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 })}
               </tbody>
             </table>
-            <p className="flex items-center gap-2 p-4 text-[12px] text-muted"><Icon name="star" fill className="text-bronze" /> ไฮไลต์ค่าที่คุ้มค่าที่สุดในแต่ละหัวข้อ</p>
+            <p className="flex items-center gap-2 p-4 text-[13px] text-muted"><Icon name="star" fill className="text-bronze" /> ไฮไลต์ค่าที่คุ้มค่าที่สุดในแต่ละหัวข้อ</p>
           </div>
         )}
       </div>

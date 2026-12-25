@@ -21,7 +21,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <>
       <div className="border-b border-hairline bg-wash">
-        <div className="shell py-2.5 text-[12px] text-muted"><Link href="/shop" className="hover:text-ink">ร้านค้า</Link> / <span className="text-ink">{p.name}</span></div>
+        <div className="shell py-2.5 text-[13px] text-muted"><Link href="/shop" className="hover:text-ink">ร้านค้า</Link> / <span className="text-ink">{p.name}</span></div>
       </div>
       <section className="py-8">
         <div className="shell grid gap-8 lg:grid-cols-2">
@@ -39,14 +39,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {p.category && <p className="eyebrow">{p.category}</p>}
             <h1 className="mt-2 text-[28px] font-bold leading-snug">{p.name}</h1>
             <div className="mt-3"><PriceTag price={p.price} original={p.price_original} unit={p.unit} /></div>
-            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted">
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-muted">
               {p.kind === "digital" ? <span className="flex items-center gap-1"><Icon name="mail" /> ส่งไฟล์ทาง LINE / อีเมล หลังชำระเงิน</span>
                 : <span className="flex items-center gap-1"><Icon name="local_shipping" /> ค่าจัดส่ง {p.shipping_fee ? `${p.shipping_fee} บาท` : "ฟรี"}</span>}
               {p.stock != null && <span className={p.stock === 0 ? "font-semibold text-danger" : ""}>{p.stock === 0 ? "สินค้าหมด" : `คงเหลือ ${p.stock} ${p.unit}`}</span>}
             </p>
-            {p.description && <p className="mt-5 whitespace-pre-line text-[14.5px] leading-7 text-ink-3">{p.description}</p>}
+            {p.description && <p className="mt-5 whitespace-pre-line text-[15px] leading-7 text-ink-3">{p.description}</p>}
             {p.specs.length > 0 && (
-              <ul className="mt-5 space-y-1.5 border-t border-hairline pt-4 text-[13.5px]">
+              <ul className="mt-5 space-y-1.5 border-t border-hairline pt-4 text-[14.5px]">
                 {p.specs.map((s, i) => <li key={i} className="flex items-start gap-2"><Icon name="check" className="mt-0.5 text-bronze-dark" />{s}</li>)}
               </ul>
             )}

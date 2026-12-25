@@ -35,20 +35,20 @@ export function Panorama({ src, label, points = [] }: { src: string; label: stri
         onPointerMove={onMove}
         onPointerUp={() => (drag.current = null)}
         onPointerCancel={() => (drag.current = null)}
-        className="aspect-[16/8] cursor-grab touch-pan-y select-none active:cursor-grabbing"
+        className="aspect-[4/3] md:aspect-[16/8] cursor-grab touch-pan-y select-none active:cursor-grabbing"
         style={{ backgroundImage: `url(${src})`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x", backgroundPosition: `${x}% 50%` }}
       />
-      <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 bg-ink/85 px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.08em] text-white">
-        <Icon name="360" className="text-bronze" /> 360° VIRTUAL TOUR • {heading}°
+      <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 bg-ink/85 px-2.5 py-1.5 text-[12.5px] font-semibold text-white">
+        <Icon name="360" className="text-bronze" /> ทัวร์ 360° • {heading}°
       </div>
-      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/90 px-3 py-1 text-[11px] text-ink">
-        <Icon name="swipe" /> คลิกและลากเพื่อหมุนชม 360 องศา
+      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap bg-white/90 px-3 py-1 text-[12.5px] text-ink">
+        <Icon name="swipe" /> ลากซ้ายขวาเพื่อดูรอบห้อง
       </div>
       {points.length > 0 && (
-        <div className="absolute right-3 top-3 flex flex-col gap-1">
+        <div className="absolute right-3 top-3 hidden flex-col gap-1 md:flex">
           {points.map((p, i) => (
             <button key={p} onClick={() => { setActive(i); setX((i * 100) / points.length); }}
-              className={`px-2.5 py-1 text-left text-[11px] ${active === i ? "bg-bronze text-ink" : "bg-ink/80 text-white hover:bg-ink"}`}>{p}</button>
+              className={`px-2.5 py-1 text-left text-[12.5px] ${active === i ? "bg-bronze text-ink" : "bg-ink/80 text-white hover:bg-ink"}`}>{p}</button>
           ))}
         </div>
       )}

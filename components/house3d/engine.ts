@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { HouseLayout } from "@/lib/house-layout";
 import type { Plan } from "@/lib/types";
 import { buildHouse, floorY, STOREY, type House } from "./build";
+import { Construction } from "./construction";
 import { applySun, disposeScene } from "./sky";
 
 /** What the visitor is looking at: the whole house, one storey opened up, or the inside of a room. */
@@ -19,6 +20,8 @@ export interface EngineEvents {
   onTouch: () => void;
   /** called after every rendered frame, for HTML overlays that follow the scene */
   onFrame: () => void;
+  /** the building story reached the finished house */
+  onBuilt?: () => void;
 }
 
 interface Pose { pos: THREE.Vector3; target: THREE.Vector3; fov: number; lift: number[]; open: number[] }
@@ -52,12 +55,15 @@ export class HouseEngine {
   private visible = true;
   private tween: { from: Pose; to: Pose; t0: number; ms: number; hop: number; done: () => void } | null = null;
   private stop: (() => void)[] = [];
+  /** building story: where the page asks it to be, where it is now, and how the crane load swings */
+  private story: { site: Construction; want: number; now: number; sway: number; speed: number; t: number; settled: boolean } | null = null;
   private calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Throws when WebGL is unavailable. */
-  constructor(private el: HTMLElement, plan: Plan, private layout: HouseLayout, private events: EngineEvents) {
+  constructor(private el: HTMLElement, plan: Plan, private layout: HouseLayout, private events: EngineEvents, opts: { story?: boolean } = {}) {
+    const phone = window.matchMedia("(max-width: 767px)").matches;
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio, opts.story && phone ? 1.5 : 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
@@ -79,7 +85,7 @@ export class HouseEngine {
     this.scene.fog = new THREE.Fog("#ffffff", this.span * 2.2, this.span * 4.5);
 
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.setScalar(opts.story && phone ? 1024 : 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     const reach = Math.hypot(h.lotW, h.lotD) / 2 + 2;
@@ -101,6 +107,13 @@ export class HouseEngine {
     c.addEventListener("start", () => this.events.onTouch());
     // one finger sideways turns the house, up/down still scrolls the page; two fingers zoom
     r.domElement.style.touchAction = "pan-y";
+
+    if (opts.story && !this.calm) {
+      r.localClippingEnabled = true;
+      const site = new Construction(this.scene, h, layout, () => (this.dirty = 2));
+      this.story = { site, want: 0, now: 0, sway: 0, speed: 0, t: 0, settled: false };
+      this.stop.push(() => site.dispose());
+    }
 
     this.setHour(this.hour);
     const ro = new ResizeObserver(() => this.resize());
@@ -139,7 +152,7 @@ export class HouseEngine {
     const open = Array.from({ length: n }, (_, i) => (f === i && v.room == null ? 0 : 1));
     if (f == null) {
       const box = new THREE.Box3(new THREE.Vector3(-W / 2 - 0.8, 0, -D / 2 - 0.8), new THREE.Vector3(W / 2 + 0.8, this.house.height, D / 2 + 0.8));
-      return { ...this.fit(box, new THREE.Vector3(0.72, 0.42, 1), 36, 0.96), fov: 36, lift, open };
+      return { ...this.fit(box, new THREE.Vector3(0.72, 0.42, 1), 36, this.story && this.camera.aspect >= 1 ? 0.8 : 0.96), fov: 36, lift, open };
     }
     const level = this.house.levels[f];
     if (v.room == null) {
@@ -211,7 +224,7 @@ export class HouseEngine {
 
   private limits() {
     const d = this.camera.position.distanceTo(this.controls.target);
-    this.controls.enabled = true;
+    this.controls.enabled = !this.building;
     this.controls.minDistance = d * 0.35;
     this.controls.maxDistance = d * 1.6;
     this.controls.minPolarAngle = 0;
@@ -224,10 +237,84 @@ export class HouseEngine {
     return this.camera.position.clone().addScaledVector(dir, 2.5);
   }
 
+  /* ---------- building story ---------- */
+
+  /** True while the house is still going up and cannot be explored yet. */
+  get building() {
+    return this.story != null && !this.story.settled;
+  }
+  /** Ask for moment q (0 = empty plot, 1 = finished) of the building story; the scene catches up smoothly. */
+  setBuild(q: number, instant = false) {
+    const s = this.story;
+    if (!s) return;
+    s.want = clamp01(q);
+    if (s.want < 1 && s.settled) {
+      s.settled = false;
+      if (this.view.floor != null) this.go(HOME, true);
+      this.controls.enabled = this.controls.autoRotate = false;
+    }
+    if (instant) {
+      s.now = s.want;
+      s.sway = s.speed = 0;
+      s.t = 0;
+    }
+    this.dirty = 2;
+  }
+
+  /** Text sits beside the scene on wide screens and above it on phones, so the picture moves out of its way. */
+  private shift(k: number) {
+    const w = this.el.clientWidth, h = this.el.clientHeight;
+    if (!w || !h) return;
+    const wide = w >= 1024;
+    this.camera.setViewOffset(w, h, wide ? -w * 0.19 * k : 0, (wide ? 34 : -h * 0.155) * k + 50 * (1 - k), w, h);
+  }
+
+  private storyPose(q: number): Pose {
+    const home = this.pose(HOME), W = this.layout.width, D = this.layout.depth;
+    const e = ease(clamp01((q - 0.02) / 0.95));
+    const a = -0.62 + (Math.atan2(0.72, 1) + 0.62) * e;
+    const dir = new THREE.Vector3(Math.sin(a), 0.2 + 0.19 * Math.sin(Math.PI * Math.min(1, e * 1.25)) + 0.14 * e, Math.cos(a));
+    const top = this.house.height + 7 * (1 - 0.7 * e);
+    const box = new THREE.Box3(new THREE.Vector3(-W / 2 - 1.5, 0, -D / 2 - 1), new THREE.Vector3(W / 2 + 1.5, top, D / 2 + 1));
+    const narrow = this.camera.aspect < 1;
+    const from = this.fit(box, dir, 36, narrow ? 1 : 0.86);
+    const k = ease(clamp01((q - 0.88) / 0.12));
+    return { ...home, pos: from.pos.lerp(home.pos, k), target: from.target.lerp(home.target, k) };
+  }
+
+  private play(now: number) {
+    const s = this.story!;
+    const first = s.t === 0, dt = first ? 1 : Math.min(0.05, (now - s.t) / 1000);
+    s.t = now;
+    const before = s.now;
+    s.now += (s.want - s.now) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(s.want - s.now) < 0.0004) s.now = s.want;
+    // the load lags behind the hook and swings out after it stops
+    const push = first ? 0 : ((s.now - before) / dt) * 0.9;
+    s.speed += (-s.sway * 14 - s.speed * 2.2 - push) * dt;
+    s.sway = THREE.MathUtils.clamp(s.sway + s.speed * dt, -0.16, 0.16);
+    const p = this.storyPose(s.now), k = first ? 1 : 1 - Math.exp(-dt * 7);
+    const pos = this.camera.position.clone().lerp(p.pos, k), target = this.controls.target.clone().lerp(p.target, k);
+    const near = pos.distanceTo(p.pos) < 0.02;
+    const still = near && s.now === s.want && Math.abs(s.sway) + Math.abs(s.speed) < 0.002;
+    if (still && !first) return;
+    this.shift(1 - ease(clamp01((s.now - 0.88) / 0.12)));
+    this.apply({ ...p, pos, target });
+    this.setHour(9 + 7 * s.now);
+    s.site.set(s.now, s.sway);
+    if (s.now === 1 && near) {
+      s.settled = true;
+      this.apply(this.pose(HOME));
+      this.limits();
+      this.events.onBuilt?.();
+    }
+    this.dirty = 2;
+  }
+
   /* ---------- settings ---------- */
 
   setAuto(on: boolean) {
-    this.controls.autoRotate = on && !this.calm && this.view.floor == null && !this.moving;
+    this.controls.autoRotate = on && !this.calm && this.view.floor == null && !this.moving && !this.building;
     this.dirty = 2;
   }
   setWheel(on: boolean) {
@@ -329,7 +416,7 @@ export class HouseEngine {
     const ray = new THREE.Raycaster();
     let down: { x: number; y: number; px: number; py: number; id: number } | null = null;
     const hitAt = (e: PointerEvent): number | null => {
-      if (this.moving || this.view.room != null) return null;
+      if (this.building || this.moving || this.view.room != null) return null;
       const b = dom.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), this.camera);
       const list = this.view.floor == null ? this.house.levels.map((l) => l.hull) : this.house.levels[this.view.floor].rooms.map((r) => r.pick);
@@ -396,6 +483,10 @@ export class HouseEngine {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.story) {
+      this.shift(this.building ? 1 : 0);
+      this.story.t = 0; // snap to the new framing
+    }
     // re-frame, unless mid-flight or the visitor is standing in a room
     if (this.tween) this.tween.to = this.pose(this.view);
     else if (this.view.room == null) {
@@ -409,7 +500,8 @@ export class HouseEngine {
     this.raf = requestAnimationFrame(this.loop);
     if (!this.visible) return;
     const w = this.tween;
-    if (w) {
+    if (this.building) this.play(now);
+    else if (w) {
       const t = clamp01((now - w.t0) / w.ms), k = ease(t);
       // storeys clear the way first, then the camera arrives
       const parts = ease(clamp01(t * 1.35));
@@ -427,6 +519,10 @@ export class HouseEngine {
     } else if (this.controls.update()) this.dirty = 2;
     if (this.dirty <= 0) return; // nothing changed: leave the last picture up and save battery
     this.dirty--;
+    // haze belongs behind the house, however far a narrow screen pushes the camera back
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = Math.max(this.span * 2.2, this.camera.position.distanceTo(this.controls.target) + this.span * 0.9);
+    fog.far = fog.near + this.span * 2.3;
     this.renderer.render(this.scene, this.camera);
     this.events.onFrame();
   };

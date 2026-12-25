@@ -12,11 +12,14 @@ const count = (f: FloorLayout) => {
   return [beds && `${beds} นอน`, baths && `${baths} น้ำ`].filter(Boolean).join(" ");
 };
 
+/** Play the house being built first; the page drives it through the engine and the controls appear once it is finished. */
+export interface HouseStory { onReady: (engine: HouseEngine | null) => void; onBuilt: () => void; done: boolean }
+
 /**
  * Walk-through of a house generated from a plan's data: turn the whole house, open a storey to see its
  * furnished layout, then step into any room and look around.
  */
-export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan: Plan; wheelZoom?: boolean; notice?: string }) {
+export default function HouseExplorer({ plan, wheelZoom = true, notice, story }: { plan: Plan; wheelZoom?: boolean; notice?: string; story?: HouseStory }) {
   const layout = useMemo(() => houseLayout(plan), [plan]);
   const mount = useRef<HTMLDivElement>(null);
   const engine = useRef<HouseEngine | null>(null);
@@ -28,9 +31,13 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
   const [view, setView] = useState<View>(HOME);
   const [hover, setHover] = useState<number | null>(null);
   const [auto, setAuto] = useState(true);
-  const [hour, setHour] = useState(15);
+  const [hour, setHour] = useState(story ? 16 : 15);
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  const storyRef = useRef(story);
+  storyRef.current = story;
+  const chrome = !story || story.done;
 
   const floor = view.floor == null ? null : layout.floors[view.floor];
   const room = floor && view.room != null ? floor.rooms[view.room] : null;
@@ -90,7 +97,8 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
   useEffect(() => {
     if (!mount.current) return;
     try {
-      engine.current = new HouseEngine(mount.current, plan, layout, { onPick: go, onHover: setHover, onTouch: () => setAuto(false), onFrame: place });
+      engine.current = new HouseEngine(mount.current, plan, layout, { onPick: go, onHover: setHover, onTouch: () => setAuto(false), onFrame: place, onBuilt: () => { setView(viewRef.current = HOME); setAuto(true); storyRef.current?.onBuilt(); } }, { story: !!storyRef.current });
+      storyRef.current?.onReady(engine.current);
     } catch (err) {
       console.error("3D view unavailable", err);
       setFailed(true);
@@ -99,13 +107,14 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
     viewRef.current = HOME;
     setView(HOME);
     return () => {
+      storyRef.current?.onReady(null);
       engine.current?.dispose();
       engine.current = null;
     };
   }, [plan, layout, go, place]);
 
-  useEffect(() => engine.current?.setHour(hour), [hour, plan]);
-  useEffect(() => engine.current?.setAuto(auto), [auto, plan, view]);
+  useEffect(() => engine.current?.setHour(hour), [hour, plan, chrome]);
+  useEffect(() => engine.current?.setAuto(auto), [auto, plan, view, chrome]);
   useEffect(() => {
     engine.current?.setWheel(wheelZoom || full);
     engine.current?.setTouch(full);
@@ -136,6 +145,7 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
   }
 
   const step = (d: number) => floor && view.floor != null && view.room != null && go({ floor: view.floor, room: (view.room + d + floor.rooms.length) % floor.rooms.length });
+  const above = story && !full ? "bottom-[108px]" : "bottom-3"; // clear of the bar that slides over the picture
   const tool = "grid h-10 w-10 place-items-center text-[17px] hover:bg-white/10";
 
   return (
@@ -143,6 +153,7 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <div ref={mount} className="absolute inset-0 cursor-grab active:cursor-grabbing" role="img" aria-label={`โมเดล 3 มิติของ ${plan.code} ลากเพื่อหมุน กดที่ชั้นหรือห้องเพื่อเข้าไปดู`} />
 
+        {chrome && <>
         {/* tags that follow the model */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           {view.floor == null && layout.floors.map((f, i) => (
@@ -191,7 +202,7 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
         )}
 
         {room && (
-          <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-7.25rem)] items-stretch bg-white shadow-[3px_3px_0_0_rgba(30,35,42,.25)]" aria-live="polite">
+          <div className={`absolute ${above} left-3 flex max-w-[calc(100%-7.25rem)] items-stretch bg-white shadow-[3px_3px_0_0_rgba(30,35,42,.25)]`} aria-live="polite">
             <button type="button" onClick={() => step(-1)} className="grid w-9 place-items-center text-[20px] hover:bg-bronze-wash" aria-label="ห้องก่อนหน้า"><Icon name="chevron_left" /></button>
             <div className="min-w-0 px-1 py-2">
               <p className="truncate text-[14px] font-bold leading-tight">{room.th}</p>
@@ -201,17 +212,18 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
           </div>
         )}
 
-        <div className="absolute bottom-3 right-3 flex flex-col bg-ink/90 text-white sm:flex-row">
+        <div className={`absolute ${above} right-3 flex flex-col bg-ink/90 text-white sm:flex-row`}>
           <button type="button" onClick={() => { setAuto(false); engine.current?.zoom(0.8); }} className={`${tool} hidden sm:grid`} aria-label="ซูมเข้า"><Icon name="zoom_in" /></button>
           <button type="button" onClick={() => { setAuto(false); engine.current?.zoom(1.25); }} className={`${tool} hidden sm:grid`} aria-label="ซูมออก"><Icon name="zoom_out" /></button>
           {view.floor == null && <button type="button" onClick={() => setAuto((v) => !v)} className={`${tool} ${auto ? "!bg-bronze text-ink" : ""}`} aria-label={auto ? "หยุดหมุนอัตโนมัติ" : "หมุนอัตโนมัติ"} aria-pressed={auto}><Icon name="3d_rotation" /></button>}
           <button type="button" onClick={() => { go(view); }} className={tool} aria-label="รีเซ็ตมุมมอง"><Icon name="restart_alt" /></button>
           <button type="button" onClick={() => setFull((v) => !v)} className={tool} aria-label={full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"}><Icon name={full ? "fullscreen_exit" : "fullscreen"} /></button>
         </div>
+        </>}
       </div>
 
       {/* same navigation without having to aim at the model */}
-      <div className="shrink-0 border-t border-hairline bg-white">
+      <div className={`shrink-0 border-t border-hairline bg-white ${story && !full ? "absolute inset-x-0 bottom-0 transition-transform duration-500" : ""} ${chrome ? "" : "invisible translate-y-full"}`}>
         <div className="flex border-b border-hairline text-[13px]">
           <button type="button" onClick={() => go(HOME)} aria-pressed={view.floor == null} className={`flex h-11 items-center gap-1.5 px-3.5 font-semibold sm:px-5 ${view.floor == null ? "bg-bronze text-ink" : "hover:bg-wash"}`}><Icon name="home" /> ทั้งหลัง</button>
           {layout.floors.map((f, i) => (

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, IBM_Plex_Sans_Thai, Manrope } from "next/font/google";
 import { CompareBar } from "@/components/CompareControls";
 import { Footer } from "@/components/Footer";
+import { MobileDock } from "@/components/MobileDock";
 import { Header } from "@/components/Header";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="flex-1">{children}</main>
         <Footer />
         <CompareBar />
+        <MobileDock />
       </body>
     </html>
   );

@@ -27,10 +27,20 @@ export const STYLE_KEYS = PLAN_STYLES.map((s) => s.key);
 
 export const STYLE_LABEL: Record<string, string> = Object.fromEntries(PLAN_STYLES.map((s) => [s.key, `${s.th} (${s.en})`]));
 
+export const STYLE_TH: Record<string, string> = Object.fromEntries(PLAN_STYLES.map((s) => [s.key, s.th]));
+
+/** Construction budget bands in million baht; `max` is exclusive. */
+export const BUDGET_RANGE = {
+  compact: { min: 0, max: 3, label: "ไม่เกิน 3 ล้าน" },
+  popular: { min: 3, max: 5, label: "3-5 ล้าน" },
+  luxury: { min: 5, max: 8, label: "5-8 ล้าน" },
+  mansion: { min: 8, max: 999, label: "8 ล้านขึ้นไป" },
+} as const;
+
 export const FEATURE_LABEL: Record<string, { label: string; icon: string }> = {
-  tour360: { label: "โมเดล 3D หมุนดูรอบทิศ 360°", icon: "view_in_ar" },
-  dollhouse: { label: "แบบตัดแปลน 3D Dollhouse", icon: "splitscreen" },
-  universal: { label: "ฟังก์ชัน Universal Design ผู้สูงอายุ", icon: "accessible" },
+  tour360: { label: "หมุนดู 3 มิติได้รอบบ้าน", icon: "view_in_ar" },
+  dollhouse: { label: "มีภาพตัดให้ดูข้างใน", icon: "splitscreen" },
+  universal: { label: "เหมาะกับผู้สูงอายุ", icon: "accessible" },
   pool: { label: "มีสระว่ายน้ำ", icon: "pool" },
   narrow: { label: "เหมาะที่ดินหน้าแคบ", icon: "width" },
 };

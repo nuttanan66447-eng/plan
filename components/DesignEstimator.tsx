@@ -51,8 +51,8 @@ export function DesignEstimator() {
       <div className="flex border border-hairline bg-white">
         <Icon name="straighten" className="ml-3 self-center text-muted" />
         <input type="number" value={v} min={min} max={max} step={0.5} aria-label={label}
-          onChange={(e) => set(Math.min(max, Math.max(0, Number(e.target.value) || 0)))} className="w-full px-3 py-2.5 text-[14px] outline-none" />
-        <span className="self-center pr-3 text-[12px] text-muted">{unit}</span>
+          onChange={(e) => set(Math.min(max, Math.max(0, Number(e.target.value) || 0)))} className="w-full px-3 py-2.5 text-[15px] outline-none" />
+        <span className="self-center pr-3 text-[13px] text-muted">{unit}</span>
       </div>
     </div>
   );
@@ -73,8 +73,8 @@ export function DesignEstimator() {
         {STEPS.map((t, i) => (
           <li key={t}>
             <button type="button" onClick={() => setStep(i)} className={`-mb-px w-full border-b-2 pb-3 text-left ${step === i ? "border-bronze" : "border-transparent"}`}>
-              <span className={`label-tech block ${step >= i ? "text-bronze-dark" : "text-subtle"}`}>STEP {String(i + 1).padStart(2, "0")}</span>
-              <span className={`hidden text-[13px] font-semibold sm:block ${step === i ? "" : "text-muted"}`}>{t}</span>
+              <span className={`label-tech block ${step >= i ? "text-bronze-dark" : "text-subtle"}`}>ขั้นที่ {i + 1}</span>
+              <span className={`hidden text-[14px] font-semibold sm:block ${step === i ? "" : "text-muted"}`}>{t}</span>
             </button>
           </li>
         ))}
@@ -85,9 +85,8 @@ export function DesignEstimator() {
           {step === 0 && (
             <div className="animate-fade-up">
               <div className="border border-hairline bg-wash p-4">
-                <p className="label-tech text-bronze-dark">01 / Land Context &amp; Orientation</p>
                 <p className="mt-1 text-[16px] font-bold">ระบุขนาดที่ดินและจังหวัดที่จะก่อสร้าง</p>
-                <p className="text-[12.5px] text-muted">ข้อมูลช่วยให้สถาปนิกประเมินระยะร่นและกฎหมายควบคุมอาคารในพื้นที่</p>
+                <p className="text-[14px] text-muted">ข้อมูลช่วยให้สถาปนิกประเมินระยะร่นและกฎหมายควบคุมอาคารในพื้นที่</p>
               </div>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 {numberInput("หน้ากว้างที่ดิน (เมตร)", w, setW, "ม.")}
@@ -101,7 +100,7 @@ export function DesignEstimator() {
                   <select id="de-time" className="input" value={timeline} onChange={(e) => setTimeline(e.target.value)}>{["ทันทีที่ได้แบบ (เร่งด่วน)", "ภายใน 6 เดือน", "6-12 เดือน", "ยังไม่แน่นอน"].map((x) => <option key={x}>{x}</option>)}</select>
                 </div>
               </div>
-              <p className="mt-4 flex items-center gap-2 text-[13px]"><Icon name="square_foot" className="text-bronze-dark" /> ขนาดเนื้อที่ดินโดยประมาณ <b>{num(calc.land, 1)} ตร.ม. ({num(calc.sqwa, 1)} ตารางวา)</b></p>
+              <p className="mt-4 flex items-center gap-2 text-[14px]"><Icon name="square_foot" className="text-bronze-dark" /> ขนาดเนื้อที่ดินโดยประมาณ <b>{num(calc.land, 1)} ตร.ม. ({num(calc.sqwa, 1)} ตารางวา)</b></p>
             </div>
           )}
           {step === 1 && (
@@ -114,10 +113,10 @@ export function DesignEstimator() {
                     {style === x.key && <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center bg-bronze text-ink"><Icon name="check" /></span>}
                   </span>
                   <span className={`block p-3.5 ${style === x.key ? "bg-ink text-white" : ""}`}>
-                    <span className={`label-tech block ${style === x.key ? "text-bronze-light" : "text-bronze-dark"}`}>{x.label}</span>
-                    <span className="text-[15px] font-bold">{x.th}</span>
-                    <span className={`mt-0.5 block text-[12px] ${style === x.key ? "text-white/70" : "text-muted"}`}>{x.note}</span>
-                    <span className={`mt-1 block text-[11.5px] ${style === x.key ? "text-white/50" : "text-subtle"}`}>ค่าก่อสร้างเฉลี่ย ~{num(x.rate)} บาท/ตร.ม.</span>
+                    
+                    <span className="text-[16px] font-bold">{x.th}</span>
+                    <span className={`mt-0.5 block text-[13px] ${style === x.key ? "text-white/70" : "text-muted"}`}>{x.note}</span>
+                    <span className={`mt-1 block text-[13px] ${style === x.key ? "text-white/50" : "text-subtle"}`}>ค่าก่อสร้างเฉลี่ย ~{num(x.rate)} บาท/ตร.ม.</span>
                   </span>
                 </button>
               ))}
@@ -136,7 +135,7 @@ export function DesignEstimator() {
                   <button key={k} type="button" onClick={() => toggleExtra(k)} className={`chip h-9 cursor-pointer ${extras.includes(k) ? "chip-active" : "hover:border-ink"}`}>{extras.includes(k) && <Icon name="check" />}{l}</button>
                 ))}
               </div>
-              {!calc.fits && <p className="mt-4 flex items-center gap-2 border border-bronze/40 bg-bronze-wash p-3 text-[12.5px]"><Icon name="warning" className="text-bronze-dark" /> ฟังก์ชันที่เลือกเกินพื้นที่ก่อสร้างที่กฎหมายอนุญาต แนะนำเพิ่มจำนวนชั้นหรือลดจำนวนห้อง</p>}
+              {!calc.fits && <p className="mt-4 flex items-center gap-2 border border-bronze/40 bg-bronze-wash p-3 text-[14px]"><Icon name="warning" className="text-bronze-dark" /> ฟังก์ชันที่เลือกเกินพื้นที่ก่อสร้างที่กฎหมายอนุญาต แนะนำเพิ่มจำนวนชั้นหรือลดจำนวนห้อง</p>}
             </div>
           )}
           {step === 3 && (
@@ -145,7 +144,7 @@ export function DesignEstimator() {
                 {PACKAGES.map((x) => (
                   <button key={x.key} type="button" onClick={() => setPkg(x.key)} className={`border p-3 text-left ${pkg === x.key ? "border-ink bg-ink text-white" : "border-hairline bg-white hover:border-ink"}`}>
                     <span className={`label-tech block ${pkg === x.key ? "text-bronze-light" : "text-bronze-dark"}`}>{x.label}</span>
-                    <span className="text-[13px] font-semibold">{x.th}</span>
+                    <span className="text-[14px] font-semibold">{x.th}</span>
                   </button>
                 ))}
               </div>
@@ -168,22 +167,22 @@ export function DesignEstimator() {
 
         <aside className="flex flex-col gap-3">
           <div className="border border-hairline bg-wash p-4">
-            <div className="flex items-center justify-between"><p className="label-tech text-muted">Architectural Spec Sheet</p><Icon name="description" className="text-muted" /></div>
-            <dl className="mt-3 space-y-2 text-[13px]">
-              {[["พื้นที่ใช้สอยประมาณการ (GFA)", `${num(calc.gfa)} ตร.ม.`], ["จำนวนชั้นที่แนะนำ", `${storeys} ชั้น`], ["สไตล์สถาปัตยกรรม", s.label], ["ฟังก์ชันหลัก", `${beds} นอน / ${baths} น้ำ`], ["ที่ดิน", `${w} x ${d} ม. • ${province}`]].map(([k, v]) => (
+            <div className="flex items-center justify-between"><p className="label-tech text-muted">สรุปบ้านของคุณ</p><Icon name="description" className="text-muted" /></div>
+            <dl className="mt-3 space-y-2 text-[14px]">
+              {[["พื้นที่ใช้สอยโดยประมาณ", `${num(calc.gfa)} ตร.ม.`], ["จำนวนชั้นที่แนะนำ", `${storeys} ชั้น`], ["สไตล์", s.th], ["ฟังก์ชันหลัก", `${beds} นอน / ${baths} น้ำ`], ["ที่ดิน", `${w} x ${d} ม. • ${province}`]].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>
               ))}
             </dl>
             <div className="mt-4 border-t border-hairline pt-3">
-              <p className="text-[11.5px] text-muted">ประมาณการงบก่อสร้าง (มาตรฐาน SCG/CPAC)</p>
+              <p className="text-[13px] text-muted">ประมาณการงบก่อสร้าง (มาตรฐาน SCG/CPAC)</p>
               <p className="font-display text-[20px] font-bold">{baht(calc.lo)} - {baht(calc.hi)}</p>
-              <p className="text-[11px] text-subtle">ค่าเฉลี่ย {num(s.rate * 0.94)} - {num(s.rate * 1.06)} บาท/ตร.ม.</p>
+              <p className="text-[12.5px] text-subtle">ค่าเฉลี่ย {num(s.rate * 0.94)} - {num(s.rate * 1.06)} บาท/ตร.ม.</p>
             </div>
           </div>
           <div className="bg-ink p-5 text-white">
             <p className="flex items-center justify-between label-tech text-bronze-light">ค่าบริการออกแบบ ({p.label}) <Icon name="payments" /></p>
             <p className="mt-2 font-display text-[34px] font-bold">{baht(calc.fee)}</p>
-            <ul className="mt-3 space-y-1 text-[12px] text-white/70">
+            <ul className="mt-3 space-y-1 text-[13px] text-white/70">
               <li>✓ รวม 3D BIM Walkthrough แบบละเอียดทั้งหลัง</li>
               <li>✓ รวมรายการคำนวณโครงสร้างพร้อมลายเซ็น วศ.</li>
               <li>✓ การปรับแก้แบบไม่จำกัด จนกว่าจะพึงพอใจ</li>
