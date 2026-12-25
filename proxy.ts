@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL, hasSupabase } from "@/lib/supabase/env";
 
-// Refreshes the Supabase auth session for the admin area and bounces signed-out visitors to the login page.
+// Refreshes the Supabase auth session for the admin area (and the studio page it frames) and bounces signed-out visitors to the login page.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   if (!hasSupabase) return response;
@@ -28,4 +28,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/admin/:path*"] };
+export const config = { matcher: ["/admin/:path*", "/studio-app.html"] };

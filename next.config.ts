@@ -9,8 +9,6 @@ const supabaseHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
-  // the FBX → GLB studio is a self-contained page in /public
-  rewrites: async () => [{ source: "/studio", destination: "/studio-app.html" }],
   images: {
     formats: ["image/avif", "image/webp"],
     // plan photos uploaded from /admin live in the public "plan-images" Storage bucket
