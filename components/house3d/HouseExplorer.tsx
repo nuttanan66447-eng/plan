@@ -1,16 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { houseLayout, ROOM_ICON, roomArea, roomSize, type FloorLayout } from "@/lib/house-layout";
+import { houseLayout, ROOM_ICON, roomArea, roomCount, roomSize, type FloorLayout } from "@/lib/house-layout";
 import type { Plan } from "@/lib/types";
 import { Icon } from "../Icon";
 import { HOME, HouseEngine, type View } from "./engine";
-
-const count = (f: FloorLayout) => {
-  const beds = f.rooms.filter((r) => r.kind === "bed" || r.kind === "master").length;
-  const baths = f.rooms.filter((r) => r.kind === "bath").length;
-  return [beds && `${beds} นอน`, baths && `${baths} น้ำ`].filter(Boolean).join(" ");
-};
 
 /**
  * Walk-through of a house generated from a plan's data: turn the whole house, open a storey to see its
@@ -98,6 +92,9 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
     }
     viewRef.current = HOME;
     setView(HOME);
+    // links such as /plans/AP-MODERN-04?floor=2 open that storey
+    const asked = Number(new URLSearchParams(window.location.search).get("floor")) - 1;
+    if (layout.floors[asked]) go({ floor: asked, room: null });
     return () => {
       engine.current?.dispose();
       engine.current = null;
@@ -217,7 +214,7 @@ export default function HouseExplorer({ plan, wheelZoom = true, notice }: { plan
           {layout.floors.map((f, i) => (
             <button key={f.index} type="button" onClick={() => go({ floor: i, room: null })} onPointerEnter={() => view.floor == null && point(i)} onPointerLeave={() => view.floor == null && point(null)} aria-pressed={view.floor === i}
               className={`flex h-11 items-center gap-2 border-l border-hairline px-3.5 font-semibold sm:px-5 ${view.floor === i ? "bg-bronze text-ink" : "hover:bg-wash"}`}>
-              ชั้น {i + 1} <span className={`hidden text-[11.5px] font-normal md:inline ${view.floor === i ? "text-ink/75" : "text-muted"}`}>{f.area} ตร.ม. {count(f)}</span>
+              ชั้น {i + 1} <span className={`hidden text-[11.5px] font-normal md:inline ${view.floor === i ? "text-ink/75" : "text-muted"}`}>{f.area} ตร.ม. {roomCount(f)}</span>
             </button>
           ))}
         </div>

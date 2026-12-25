@@ -9,7 +9,10 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { featuredPlans, getPlan, planIndex, type PlanIndex } from "@/lib/data";
 import { baht, num, PLAN_STYLES } from "@/lib/format";
 import { DESIGN_PACKAGES } from "@/lib/pricing";
-import type { PlanStyle } from "@/lib/types";
+import { houseLayout, roomCount } from "@/lib/house-layout";
+import { floorPhoto } from "@/lib/photo-floors";
+import type { NightHouse } from "@/components/HouseNight";
+import type { Plan, PlanStyle } from "@/lib/types";
 
 export const revalidate = 300;
 
@@ -46,6 +49,22 @@ function styleTiles(plans: PlanIndex[]) {
   return by.map((s) => ({ key: s.key, th: s.th, count: s.plans.length, image: image.get(s.key)! }));
 }
 
+/** What the dusk scene at the end of the opening says about each storey, when the plan's photo has its storeys marked. */
+function nightHouse(plan: Plan): NightHouse | null {
+  const photo = floorPhoto(plan.image);
+  const layout = houseLayout(plan);
+  if (!photo || photo.floors.length !== layout.floors.length) return null;
+  return {
+    code: plan.code, name: plan.name_th, image: plan.image, photo, price: baht(plan.price),
+    build: `${num(plan.build_cost_min, 1)}-${num(plan.build_cost_max, 1)} ล้าน`,
+    floors: layout.floors.map((f) => ({
+      area: `${num(f.area)} ตร.ม.`,
+      rooms: roomCount(f),
+      names: [...new Set(f.rooms.filter((r) => ["living", "kitchen", "dining", "family", "master", "wic", "carport", "balcony"].includes(r.kind)).map((r) => r.th))].slice(0, 3).join(", "),
+    })),
+  };
+}
+
 export default async function Home() {
   const [plans, index, hero] = await Promise.all([featuredPlans(3), planIndex(), getPlan("AP-MODERN-04")]);
   const show = hero ?? plans[0];
@@ -54,7 +73,7 @@ export default async function Home() {
 
   return (
     <>
-      {show ? <BuildStory plan={show} total={index.length} minPrice={cheapest} /> : (
+      {show ? <BuildStory plan={show} total={index.length} minPrice={cheapest} night={nightHouse(show)} /> : (
         <section className="bg-wash py-16"><div className="shell"><h1 className="text-[34px] font-bold md:text-[52px]">เห็นบ้านทั้งหลัง ก่อนลงเสาเข็มต้นแรก</h1></div></section>
       )}
 

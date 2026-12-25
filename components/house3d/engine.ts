@@ -46,6 +46,7 @@ export class HouseEngine {
   private hour = 15;
   private lift: number[];
   private open: number[];
+  private dusk = 0;
   private yaw = 0;
   private pitch = 0;
   private dirty = 2;
@@ -255,6 +256,12 @@ export class HouseEngine {
   }
 
   /** Text sits beside the scene on wide screens and above it on phones, so the picture moves out of its way. */
+  /** After the house is finished: k = 0 is the afternoon the story ends on, 1 is nightfall. */
+  setDusk(k: number) {
+    if (!this.story || this.dusk === k) return;
+    this.dusk = k;
+    this.setHour(9 + 7 * this.story.now + 2 * k);
+  }
   private shift() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
@@ -290,7 +297,7 @@ export class HouseEngine {
     const still = near && s.now === s.want && Math.abs(s.sway) + Math.abs(s.speed) < 0.002;
     if (still && !first) return;
     this.apply({ ...p, pos, target });
-    this.setHour(9 + 7 * s.now);
+    this.setHour(9 + 7 * s.now + 2 * this.dusk);
     s.site.set(s.now, s.sway);
     this.dirty = 2;
   }

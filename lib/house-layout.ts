@@ -322,6 +322,12 @@ export function houseLayout(plan: Plan): HouseLayout {
   };
 }
 
+/** "3 นอน 2 น้ำ" for one storey. */
+export const roomCount = (f: FloorLayout) => {
+  const beds = f.rooms.filter((r) => r.kind === "bed" || r.kind === "master").length;
+  const baths = f.rooms.filter((r) => r.kind === "bath").length;
+  return [beds && `${beds} นอน`, baths && `${baths} น้ำ`].filter(Boolean).join(" ");
+};
 export const roomArea = (r: Room) => Math.round(r.w * r.h * 10) / 10;
 export const roomSize = (r: Room) => `${r.w.toFixed(1)} × ${r.h.toFixed(1)} ม.`;
 

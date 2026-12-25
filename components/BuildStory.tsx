@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Plan } from "@/lib/types";
 import type { HouseEngine } from "./house3d/engine";
+import { HouseNight, type NightHouse } from "./HouseNight";
 import { Icon } from "./Icon";
 
 const BuildScene = dynamic(() => import("./house3d/BuildScene"), { ssr: false });
@@ -17,11 +18,12 @@ const STAGES = [
   { at: 0.68, name: "หลังคา", body: "ยกหลังคาขึ้นประกอบ ปิดบ้านให้พ้นแดดพ้นฝน" },
   { at: 0.86, name: "พร้อมอยู่", body: "เก็บงาน จัดสวน พร้อมเข้าอยู่" },
 ];
-/** share of the scroll after which the house is finished; the rest is a short pause before the page moves on */
-const FINISH = 0.94;
+/** share of the scroll after which the house is finished; then dusk falls between NIGHT[0] and NIGHT[1] */
+const FINISH = 0.72;
+const NIGHT = [0.75, 0.87] as const;
 
 /** Home page opening: scrolling builds the house on an empty plot, then the page carries on below it. */
-export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: number; minPrice: string }) {
+export function BuildStory({ plan, total, minPrice, night }: { plan: Plan; total: number; minPrice: string; night: NightHouse | null }) {
   const track = useRef<HTMLElement>(null);
   const engine = useRef<HouseEngine | null>(null);
   const calmRef = useRef(false);
@@ -29,6 +31,8 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
   const [mode, setMode] = useState<"wait" | "story" | "still" | "off">("wait");
   const [ready, setReady] = useState(false);
   const [q, setQ] = useState(0);
+  const [dusk, setDusk] = useState(0);
+  const finish = night ? FINISH : 0.94;
 
   const read = useCallback(() => {
     const el = track.current;
@@ -38,7 +42,7 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
     const room = el.offsetHeight - stage.offsetHeight;
     if (room < 10) return 0;
     const top = parseFloat(getComputedStyle(stage).top) || 0;
-    return Math.min(1, Math.max(0, (top - el.getBoundingClientRect().top) / room) / FINISH);
+    return Math.min(1, Math.max(0, (top - el.getBoundingClientRect().top) / room));
   }, []);
 
   useEffect(() => {
@@ -55,7 +59,10 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
     let raf = 0;
     const update = () => {
       raf = 0;
-      const v = read();
+      const at = read(), v = Math.min(1, at / finish);
+      const n = night ? Math.min(1, Math.max(0, (at - NIGHT[0]) / (NIGHT[1] - NIGHT[0]))) : 0;
+      engine.current?.setDusk(n);
+      setDusk(Math.round(n * 100) / 100);
       engine.current?.setBuild(v);
       setQ(Math.round(v * 200) / 200);
     };
@@ -68,13 +75,13 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [mode, read]);
+  }, [mode, read, finish, night]);
 
   const onReady = useCallback((e: HouseEngine | null) => {
     engine.current = e;
-    e?.setBuild(read(), true);
+    e?.setBuild(Math.min(1, read() / finish), true);
     setReady(!!e);
-  }, [read]);
+  }, [read, finish]);
   const onFail = useCallback(() => setMode("off"), []);
 
   const goTo = (at: number) => {
@@ -82,7 +89,7 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
     if (!el) return;
     const stage = el.firstElementChild as HTMLElement;
     const top = parseFloat(getComputedStyle(stage).top) || 0;
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - top + at * FINISH * (el.offsetHeight - stage.offsetHeight) + 2, behavior: "smooth" });
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - top + at * finish * (el.offsetHeight - stage.offsetHeight) + 2, behavior: "smooth" });
   };
 
   const playing = mode === "story";
@@ -105,7 +112,7 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
   );
 
   return (
-    <section ref={track} aria-label="ชมการสร้างบ้านแบบ 3 มิติ" className={mode === "wait" || playing ? "relative h-[390vh] lg:h-[470vh]" : "relative"}>
+    <section ref={track} aria-label="ชมการสร้างบ้านแบบ 3 มิติ" className={mode === "wait" || playing ? night ? "relative h-[480vh] lg:h-[580vh]" : "relative h-[390vh] lg:h-[470vh]" : "relative"}>
       <div className={`stage overflow-hidden bg-[#dde6f1] ${mode === "off" || mode === "still" ? "relative" : "sticky"}`}>
         {mode === "off" ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -117,7 +124,7 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
         )}
 
         {/* words beside the scene */}
-        <div className="pointer-events-none relative z-10">
+        <div className="pointer-events-none relative z-10" style={{ opacity: 1 - Math.min(1, dusk * 3) }}>
           <div className="shell pt-6 sm:pt-10 lg:flex lg:h-[calc(100svh-var(--header)-88px)] lg:items-center lg:pt-0">
             {intro ? (
               introText
@@ -132,7 +139,7 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
         </div>
 
         {playing && (
-          <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-white/90 via-white/60 to-transparent pt-10">
+          <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-white/90 via-white/60 to-transparent pt-10" style={{ opacity: 1 - Math.min(1, dusk * 3) }} inert={dusk > 0.5}>
             <div className="shell pb-4 lg:pb-6">
               {intro && <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold"><Icon name="arrow_downward" className="motion-safe:animate-bounce" /> เลื่อนลงเพื่อเริ่มสร้างบ้าน</p>}
               <ol className="grid grid-cols-5 gap-1.5">
@@ -152,7 +159,10 @@ export function BuildStory({ plan, total, minPrice }: { plan: Plan; total: numbe
             </div>
           </div>
         )}
+        {playing && night && <div className={`absolute inset-0 z-20 ${dusk > 0.5 ? "" : "pointer-events-none"}`}><HouseNight house={night} show={dusk} load={q > 0.3} /></div>}
       </div>
+      {/* without the scroll story the dusk scene follows as a section of its own */}
+      {!playing && mode !== "wait" && night && <div className="stage"><HouseNight house={night} /></div>}
     </section>
   );
 }
