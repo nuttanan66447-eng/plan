@@ -18,7 +18,7 @@ const Model3D = dynamic(() => import("./Model3D"), {
 });
 
 const TABS = [
-  { key: "model", label: "โมเดล 3D หมุนได้", icon: "3d_rotation" },
+  { key: "model", label: "เดินชมบ้าน 3 มิติ", icon: "3d_rotation" },
   { key: "exterior", label: "ภาพจริง EXTERIOR", icon: "photo_library" },
   { key: "section", label: "ตัดขวาง SECTION 3D", icon: "splitscreen" },
   { key: "plan", label: "แปลน 2D FLOORPLAN", icon: "architecture" },
@@ -53,7 +53,7 @@ export function PlanViewer({ plan }: { plan: Plan }) {
         </span>
       </div>
 
-      <div className="relative aspect-[16/10] overflow-hidden bg-wash-2">
+      <div className={`relative overflow-hidden bg-wash-2 ${tab === "model" ? "aspect-[3/4] sm:aspect-[4/3] xl:aspect-[16/11]" : "aspect-[16/10]"}`}>
         {tab === "model" && <Model3D plan={plan} />}
         {tab === "exterior" && (
           <>
