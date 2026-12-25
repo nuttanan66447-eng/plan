@@ -12,14 +12,15 @@ export const SITE = {
   hours: "จันทร์ - เสาร์: 09:00 - 18:00 น.",
 };
 
-export const NAV: { href: string; label: string; short?: string }[] = [
-  { href: "/", label: "หน้าหลัก" },
-  { href: "/plans", label: "คลังแบบบ้าน 3D", short: "แบบบ้าน 3D" },
-  { href: "/custom-design", label: "รับออกแบบ-เขียนแบบ", short: "ออกแบบ-เขียนแบบ" },
-  { href: "/boq", label: "BOQ & ใบขออนุญาต", short: "BOQ & ใบอนุญาต" },
-  { href: "/turnkey", label: "รับเหมา & ตรวจบ้าน", short: "รับเหมา-ตรวจบ้าน" },
-  { href: "/portfolio", label: "ผลงานที่สร้างจริง", short: "ผลงาน" },
-  { href: "/courses", label: "คอร์สเรียน" },
-  { href: "/shop", label: "ร้านค้า" },
-  { href: "/about", label: "เกี่ยวกับเรา", short: "เกี่ยวกับ" },
+/** `more` items sit under "อื่นๆ" on wide screens so the main menu stays short. */
+export const NAV: { href: string; label: string; more?: boolean }[] = [
+  { href: "/plans", label: "แบบบ้าน" },
+  { href: "/custom-design", label: "ออกแบบบ้านใหม่" },
+  { href: "/turnkey", label: "รับเหมาและตรวจบ้าน" },
+  { href: "/portfolio", label: "ผลงาน" },
+  { href: "/boq", label: "BOQ และใบอนุญาต", more: true },
+  { href: "/courses", label: "คอร์สเรียน", more: true },
+  { href: "/shop", label: "ร้านค้า", more: true },
+  { href: "/about", label: "เกี่ยวกับเรา", more: true },
+  { href: "/track", label: "ติดตามคำสั่งซื้อ", more: true },
 ];

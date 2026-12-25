@@ -11,18 +11,18 @@ import { Icon } from "./Icon";
 const Model3D = dynamic(() => import("./Model3D"), {
   ssr: false,
   loading: () => (
-    <div className="blueprint grid h-full place-items-center text-[13px] text-muted">
+    <div className="blueprint grid h-full place-items-center text-[14px] text-muted">
       <span className="flex items-center gap-2"><Icon name="progress_activity" className="animate-spin text-bronze-dark" /> กำลังโหลดโมเดล 3 มิติ...</span>
     </div>
   ),
 });
 
 const TABS = [
-  { key: "model", label: "เดินชมบ้าน 3 มิติ", icon: "3d_rotation" },
-  { key: "exterior", label: "ภาพจริง EXTERIOR", icon: "photo_library" },
-  { key: "section", label: "ตัดขวาง SECTION 3D", icon: "splitscreen" },
-  { key: "plan", label: "แปลน 2D FLOORPLAN", icon: "architecture" },
-  { key: "sun", label: "ทิศแดด-ลม (SUN PATH)", icon: "light_mode" },
+  { key: "model", label: "เดินชม 3 มิติ", icon: "3d_rotation" },
+  { key: "exterior", label: "ภาพบ้าน", icon: "photo_library" },
+  { key: "section", label: "ภาพตัด", icon: "splitscreen" },
+  { key: "plan", label: "แปลน", icon: "architecture" },
+  { key: "sun", label: "แดดและลม", icon: "light_mode" },
 ] as const;
 
 
@@ -44,13 +44,10 @@ export function PlanViewer({ plan }: { plan: Plan }) {
       <div className="flex overflow-x-auto bg-ink p-1.5 scrollbar-none" role="tablist">
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); setZoom(1); }}
-            className={`flex shrink-0 items-center gap-2 px-3.5 py-2.5 text-[11.5px] font-semibold tracking-[0.05em] ${tab === t.key ? "bg-bronze text-ink" : "text-white/80 hover:text-white"}`}>
+            className={`flex shrink-0 items-center gap-2 px-3.5 py-2.5 text-[15px] font-semibold ${tab === t.key ? "bg-bronze text-ink" : "text-white/80 hover:text-white"}`}>
             <Icon name={t.icon} /> {t.label}
           </button>
         ))}
-        <span className="ml-auto hidden shrink-0 items-center gap-2 px-3 text-[10.5px] font-bold tracking-[0.1em] text-bronze-light md:flex">
-          <span className="h-1.5 w-1.5 animate-pulse bg-bronze" /> LIVE 3D
-        </span>
       </div>
 
       <div className={`relative overflow-hidden bg-wash-2 ${tab === "model" ? "aspect-[3/4] sm:aspect-[4/3] xl:aspect-[16/11]" : "aspect-[16/10]"}`}>
@@ -61,7 +58,7 @@ export function PlanViewer({ plan }: { plan: Plan }) {
               <Image src={exterior[img]} alt={`${plan.code} มุมมองภายนอก`} fill priority sizes="(max-width: 1024px) 100vw, 860px" className="object-cover" />
               {img === 0 && spots.map((h, i) => (
                 <button key={i} onClick={() => setSpot(spot === i ? null : i)} style={{ left: `${h.x}%`, top: `${h.y}%` }}
-                  className={`absolute grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center text-[11px] font-bold shadow-[2px_2px_0_0_#1e232a] ${spot === i ? "bg-ink text-white" : "bg-bronze text-ink"}`}
+                  className={`absolute grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center text-[12.5px] font-bold shadow-[2px_2px_0_0_#1e232a] ${spot === i ? "bg-ink text-white" : "bg-bronze text-ink"}`}
                   aria-label={h.title}>
                   {String(i + 1).padStart(2, "0")}
                 </button>
@@ -69,8 +66,8 @@ export function PlanViewer({ plan }: { plan: Plan }) {
             </div>
             {spot !== null && spots[spot] && (
               <div className="absolute left-4 top-4 max-w-[260px] border border-ink bg-white p-3 shadow-[4px_4px_0_0_rgba(30,35,42,.12)] animate-fade-up">
-                <p className="text-[13px] font-bold">{spots[spot].title}</p>
-                {spots[spot].body && <p className="mt-1 text-[12px] text-muted">{spots[spot].body}</p>}
+                <p className="text-[14px] font-bold">{spots[spot].title}</p>
+                {spots[spot].body && <p className="mt-1 text-[13px] text-muted">{spots[spot].body}</p>}
               </div>
             )}
           </>
@@ -78,19 +75,19 @@ export function PlanViewer({ plan }: { plan: Plan }) {
         {tab === "section" && (
           <div className="absolute inset-0 transition-transform duration-300" style={{ transform: `scale(${zoom})` }}>
             <Image src={sectionImg} alt={`${plan.code} ภาพตัด 3 มิติ`} fill sizes="(max-width: 1024px) 100vw, 860px" className="object-cover" />
-            <span className="absolute left-4 top-4 bg-ink px-2 py-1 text-[10.5px] font-semibold tracking-[0.08em] text-white">SECTION A-A • CLEAR HEIGHT 3.00 M.</span>
-            {!plan.section_image && <span className="absolute right-4 top-4 bg-white/90 px-2 py-1 text-[10.5px] font-semibold">ภาพตัวอย่างประกอบ</span>}
+            <span className="absolute left-4 top-4 bg-ink px-2 py-1 text-[12px] font-semibold text-white">ภาพตัด ฝ้าสูง 3.00 ม.</span>
+            {!plan.section_image && <span className="absolute right-4 top-4 bg-white/90 px-2 py-1 text-[12px] font-semibold">ภาพตัวอย่างประกอบ</span>}
           </div>
         )}
         {tab === "plan" && (
           <div className="absolute inset-0 bg-white transition-transform duration-300" style={{ transform: `scale(${zoom})` }}>
             {floorImg ? <Image src={floorImg} alt={`แปลนพื้นชั้น ${floor + 1} ${plan.code}`} fill sizes="(max-width: 1024px) 100vw, 860px" className="object-contain p-3" /> : <FloorPlan plan={plan} floor={floor} />}
-            <span className={`absolute right-4 top-4 px-2 py-1 text-[10.5px] font-bold tracking-[0.06em] ${floorImg ? "bg-bronze text-ink" : "bg-wash-2 text-ink"}`}>{floorImg ? `แปลนจริง ชั้น ${floor + 1}` : "แปลนจำลอง (schematic)"}</span>
+            <span className={`absolute right-4 top-4 px-2 py-1 text-[12px] font-bold ${floorImg ? "bg-bronze text-ink" : "bg-wash-2 text-ink"}`}>{floorImg ? `แปลนจริง ชั้น ${floor + 1}` : "แปลนจำลอง"}</span>
           </div>
         )}
         {tab === "sun" && <div className="absolute inset-0"><SunPath plan={plan} /></div>}
 
-        {tab !== "model" && <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-ink/90 p-1 text-[11.5px] text-white">
+        {tab !== "model" && <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-ink/90 p-1 text-[13px] text-white">
           {tab === "plan" ? (
             <>
               <span className="px-2 text-white/60">ระดับชั้น:</span>

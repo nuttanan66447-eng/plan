@@ -21,10 +21,9 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
     <>
       <section className="blueprint border-b border-hairline py-12">
         <div className="shell">
-          <span className="chip chip-dot bg-white">NATBUILD ACADEMY</span>
           <h1 className="mt-5 max-w-3xl text-[32px] font-bold leading-snug md:text-[44px]">คอร์สเรียนสร้างบ้าน <span className="text-bronze-dark">จากวิศวกรตัวจริง</span></h1>
           <p className="mt-3 max-w-2xl text-muted">อ่านแบบเป็น ออกแบบเองได้ คุมงบด้วย BOQ และตรวจรับบ้านอย่างมืออาชีพ — สอนโดย {SITE.engineer} วิศวกรโยธา ({SITE.license}) จากหน้างานจริงในร้อยเอ็ด</p>
-          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-ink-3">
             {[["verified", "สอนโดยวิศวกรมีใบอนุญาต"], ["description", "แบบและไฟล์ตัวอย่างจากงานจริง"], ["workspace_premium", "รับใบประกาศเมื่อเรียนจบ"], ["support_agent", "ถามตอบหลังเรียนทาง LINE"]].map(([i, t]) => (
               <span key={t} className="flex items-center gap-1.5"><Icon name={i} className="text-bronze-dark" />{t}</span>
             ))}

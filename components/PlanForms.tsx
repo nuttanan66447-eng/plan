@@ -32,7 +32,7 @@ export function PlanForms({ order, consult }: { order: ReactNode; consult: React
       <div className="grid grid-cols-2 border border-ink" role="tablist" aria-label="เลือกรายการ">
         {([["order", "shopping_bag", "สั่งซื้อชุดแบบ"], ["consult", "support_agent", "นัดปรึกษาสถาปนิกฟรี"]] as const).map(([k, icon, label]) => (
           <button key={k} type="button" role="tab" aria-selected={which === k} onClick={() => pick(k)}
-            className={`flex items-center justify-center gap-2 px-3 py-3 text-[14px] font-semibold ${which === k ? "bg-ink text-white" : "bg-white text-ink hover:bg-wash"}`}>
+            className={`flex items-center justify-center gap-2 px-3 py-3 text-[15px] font-semibold ${which === k ? "bg-ink text-white" : "bg-white text-ink hover:bg-wash"}`}>
             <Icon name={icon} /> {label}
           </button>
         ))}

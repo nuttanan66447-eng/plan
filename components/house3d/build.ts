@@ -49,6 +49,8 @@ export interface Level {
 export interface House {
   levels: Level[];
   roof: THREE.Group;
+  /** trees, paths and pool around the house */
+  garden: THREE.Group;
   mats: Record<MatKey, THREE.MeshStandardMaterial>;
   lotW: number;
   lotD: number;
@@ -324,8 +326,8 @@ export function buildHouse(plan: Plan, layout: HouseLayout, scene: THREE.Scene):
 
   const lotW = Math.max(Number(plan.land_width) || W + 6, W + 4);
   const lotD = Math.max(Number(plan.land_depth) || D + 8, D + 6);
-  buildSite(plan, scene, mats, W, D, lotW, lotD);
-  return { levels, roof, mats, lotW, lotD, height: floorY(layout.floors.length) + (PITCHED[plan.style] ? W * 0.3 : 0.2), ceilings };
+  const garden = buildSite(plan, scene, mats, W, D, lotW, lotD);
+  return { levels, roof, garden, mats, lotW, lotD, height: floorY(layout.floors.length) + (PITCHED[plan.style] ? W * 0.3 : 0.2), ceilings };
 }
 
 /** Roof centred on the origin, sitting at y = 0. */
@@ -414,5 +416,8 @@ function buildSite(plan: Plan, scene: THREE.Scene, mats: Record<MatKey, THREE.Me
   const shrubs = Math.floor(lotD / 1.5);
   for (let i = 0; i < shrubs; i++) k.ball(i % 3 ? "leaf" : "leaf2", 0.34 + (i % 4) * 0.05, ex + 0.45, 0.25, -ez + 1.6 + i * ((ez * 2 - 2) / shrubs));
   const { low, high } = k.build(mats);
-  scene.add(low, high);
+  const garden = new THREE.Group();
+  garden.add(low, high);
+  scene.add(garden);
+  return garden;
 }

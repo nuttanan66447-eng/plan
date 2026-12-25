@@ -14,10 +14,10 @@ export function FloorPlan({ plan, floor }: { plan: Plan; floor: number }) {
       <defs>
         <pattern id="grid" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M19 0H0V19" fill="none" stroke="#1e232a" strokeOpacity=".06" /></pattern>
       </defs>
-      <rect width={W} height={H} fill="#f8f9ff" />
+      <rect width={W} height={H} fill="#ffffff" />
       <rect width={W} height={H} fill="url(#grid)" />
       {f.rooms.map((r) => (
-        <rect key={r.id} x={X(r.x)} y={Y(r.y)} width={r.w * k} height={r.h * k} fill={r.outdoor ? "#eaeef8" : r.kind === "bath" ? "#e3edf2" : r.kind === "living" || r.kind === "master" ? "#fff6dd" : "#ffffff"}
+        <rect key={r.id} x={X(r.x)} y={Y(r.y)} width={r.w * k} height={r.h * k} fill={r.outdoor ? "#edf2e8" : r.kind === "bath" ? "#e3edf2" : r.kind === "living" || r.kind === "master" ? "#fff6dd" : "#ffffff"}
           stroke={r.outdoor ? "#8c733e" : "none"} strokeDasharray="4 3" />
       ))}
       {f.walls.map((w, i) => {
