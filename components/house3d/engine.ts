@@ -20,8 +20,6 @@ export interface EngineEvents {
   onTouch: () => void;
   /** called after every rendered frame, for HTML overlays that follow the scene */
   onFrame: () => void;
-  /** the building story reached the finished house */
-  onBuilt?: () => void;
 }
 
 interface Pose { pos: THREE.Vector3; target: THREE.Vector3; fov: number; lift: number[]; open: number[] }
@@ -56,7 +54,7 @@ export class HouseEngine {
   private tween: { from: Pose; to: Pose; t0: number; ms: number; hop: number; done: () => void } | null = null;
   private stop: (() => void)[] = [];
   /** building story: where the page asks it to be, where it is now, and how the crane load swings */
-  private story: { site: Construction; want: number; now: number; sway: number; speed: number; t: number; settled: boolean } | null = null;
+  private story: { site: Construction; want: number; now: number; sway: number; speed: number; t: number } | null = null;
   private calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Throws when WebGL is unavailable. */
@@ -108,10 +106,10 @@ export class HouseEngine {
     // one finger sideways turns the house, up/down still scrolls the page; two fingers zoom
     r.domElement.style.touchAction = "pan-y";
 
-    if (opts.story && !this.calm) {
+    if (opts.story) {
       r.localClippingEnabled = true;
       const site = new Construction(this.scene, h, layout, () => (this.dirty = 2));
-      this.story = { site, want: 0, now: 0, sway: 0, speed: 0, t: 0, settled: false };
+      this.story = { site, want: 0, now: 0, sway: 0, speed: 0, t: 0 };
       this.stop.push(() => site.dispose());
     }
 
@@ -152,7 +150,7 @@ export class HouseEngine {
     const open = Array.from({ length: n }, (_, i) => (f === i && v.room == null ? 0 : 1));
     if (f == null) {
       const box = new THREE.Box3(new THREE.Vector3(-W / 2 - 0.8, 0, -D / 2 - 0.8), new THREE.Vector3(W / 2 + 0.8, this.house.height, D / 2 + 0.8));
-      return { ...this.fit(box, new THREE.Vector3(0.72, 0.42, 1), 36, this.story && this.camera.aspect >= 1 ? 0.8 : 0.96), fov: 36, lift, open };
+      return { ...this.fit(box, new THREE.Vector3(0.72, 0.42, 1), 36, 0.96), fov: 36, lift, open };
     }
     const level = this.house.levels[f];
     if (v.room == null) {
@@ -239,20 +237,15 @@ export class HouseEngine {
 
   /* ---------- building story ---------- */
 
-  /** True while the house is still going up and cannot be explored yet. */
+  /** True when the scene only shows the house going up: no turning, no picking. */
   get building() {
-    return this.story != null && !this.story.settled;
+    return this.story != null;
   }
   /** Ask for moment q (0 = empty plot, 1 = finished) of the building story; the scene catches up smoothly. */
   setBuild(q: number, instant = false) {
     const s = this.story;
     if (!s) return;
     s.want = clamp01(q);
-    if (s.want < 1 && s.settled) {
-      s.settled = false;
-      if (this.view.floor != null) this.go(HOME, true);
-      this.controls.enabled = this.controls.autoRotate = false;
-    }
     if (instant) {
       s.now = s.want;
       s.sway = s.speed = 0;
@@ -262,11 +255,11 @@ export class HouseEngine {
   }
 
   /** Text sits beside the scene on wide screens and above it on phones, so the picture moves out of its way. */
-  private shift(k: number) {
+  private shift() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
     const wide = w >= 1024;
-    this.camera.setViewOffset(w, h, wide ? -w * 0.19 * k : 0, (wide ? 34 : -h * 0.155) * k + 50 * (1 - k), w, h);
+    this.camera.setViewOffset(w, h, wide ? -w * 0.19 : 0, wide ? 34 : -h * 0.155, w, h);
   }
 
   private storyPose(q: number): Pose {
@@ -277,9 +270,7 @@ export class HouseEngine {
     const top = this.house.height + 7 * (1 - 0.7 * e);
     const box = new THREE.Box3(new THREE.Vector3(-W / 2 - 1.5, 0, -D / 2 - 1), new THREE.Vector3(W / 2 + 1.5, top, D / 2 + 1));
     const narrow = this.camera.aspect < 1;
-    const from = this.fit(box, dir, 36, narrow ? 1 : 0.86);
-    const k = ease(clamp01((q - 0.88) / 0.12));
-    return { ...home, pos: from.pos.lerp(home.pos, k), target: from.target.lerp(home.target, k) };
+    return { ...home, ...this.fit(box, dir, 36, narrow ? 1 : 0.86) };
   }
 
   private play(now: number) {
@@ -298,16 +289,9 @@ export class HouseEngine {
     const near = pos.distanceTo(p.pos) < 0.02;
     const still = near && s.now === s.want && Math.abs(s.sway) + Math.abs(s.speed) < 0.002;
     if (still && !first) return;
-    this.shift(1 - ease(clamp01((s.now - 0.88) / 0.12)));
     this.apply({ ...p, pos, target });
     this.setHour(9 + 7 * s.now);
     s.site.set(s.now, s.sway);
-    if (s.now === 1 && near) {
-      s.settled = true;
-      this.apply(this.pose(HOME));
-      this.limits();
-      this.events.onBuilt?.();
-    }
     this.dirty = 2;
   }
 
@@ -484,7 +468,7 @@ export class HouseEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.story) {
-      this.shift(this.building ? 1 : 0);
+      this.shift();
       this.story.t = 0; // snap to the new framing
     }
     // re-frame, unless mid-flight or the visitor is standing in a room
