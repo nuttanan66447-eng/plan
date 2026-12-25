@@ -1,39 +1,14 @@
+import { houseLayout } from "@/lib/house-layout";
 import type { Plan } from "@/lib/types";
 
-export interface Room { x: number; y: number; w: number; h: number; label: string; sub?: string; accent?: boolean }
-
-// Schematic (not-to-scale) floor plan generated from a plan's programme, used for the 2D preview tab.
-export function roomLayout(plan: Plan, floor: number): Room[] {
-  const beds = plan.bedrooms;
-  const two = plan.storeys > 1;
-  if (!two || floor === 0) {
-    const groundBeds = two ? Math.max(1, beds - 3) : beds;
-    const rooms: Room[] = [
-      { x: 0, y: 0, w: 56, h: 42, label: "LIVING", sub: "ห้องนั่งเล่น", accent: true },
-      { x: 56, y: 0, w: 24, h: 24, label: "DINING", sub: "รับประทานอาหาร" },
-      { x: 80, y: 0, w: 20, h: 24, label: "KITCHEN", sub: "ครัว" },
-      { x: 56, y: 24, w: 14, h: 18, label: "WC", sub: "ห้องน้ำ" },
-      { x: 70, y: 24, w: 30, h: 18, label: two ? "STAIR" : "HALL", sub: two ? "บันได" : "โถง" },
-    ];
-    const bw = 100 / groundBeds;
-    for (let i = 0; i < groundBeds; i++) rooms.push({ x: i * bw, y: 42, w: bw, h: 34, label: i === 0 && !two ? "MASTER BED" : `BED ${i + 1}`, sub: "ห้องนอน" });
-    rooms.push({ x: 0, y: 76, w: 64, h: 24, label: plan.features.includes("pool") ? "POOL DECK" : "TERRACE", sub: plan.features.includes("pool") ? "สระว่ายน้ำ" : "ระเบียง" });
-    rooms.push({ x: 64, y: 76, w: 36, h: 24, label: "CARPORT", sub: `จอดรถ ${plan.parking} คัน` });
-    return rooms;
-  }
-  const upperBeds = Math.min(beds, 3);
-  const rooms: Room[] = [{ x: 0, y: 0, w: 52, h: 46, label: "MASTER BED", sub: "ห้องนอนใหญ่", accent: true }, { x: 52, y: 0, w: 22, h: 22, label: "W.I.C", sub: "ห้องแต่งตัว" }, { x: 74, y: 0, w: 26, h: 22, label: "BATH", sub: "ห้องน้ำ" }, { x: 52, y: 22, w: 48, h: 24, label: "STAIR / VOID", sub: "โถงสูง Double Volume" }];
-  const bw = 100 / Math.max(1, upperBeds - 1);
-  for (let i = 0; i < upperBeds - 1; i++) rooms.push({ x: i * bw, y: 46, w: bw, h: 34, label: `BED ${i + 2}`, sub: "ห้องนอน" });
-  rooms.push({ x: 0, y: 80, w: 100, h: 20, label: "BALCONY", sub: "ระเบียงชั้นบน" });
-  return rooms;
-}
-
+/** Schematic floor plan drawn to scale from the same layout as the 3D walk-through. */
 export function FloorPlan({ plan, floor }: { plan: Plan; floor: number }) {
-  const W = 760, H = 470, P = 40;
-  const sx = (W - P * 2) / 100, sy = (H - P * 2) / 100;
-  const rooms = roomLayout(plan, floor);
-  const area = plan.floor_areas[floor] ?? plan.area_sqm;
+  const W = 760, H = 470, TOP = 34, BOTTOM = 40;
+  const layout = houseLayout(plan);
+  const f = layout.floors[Math.min(floor, layout.floors.length - 1)];
+  const k = Math.min((W - 120) / f.width, (H - TOP - BOTTOM) / f.depth);
+  const ox = (W - f.width * k) / 2, oy = TOP + (H - TOP - BOTTOM - f.depth * k) / 2;
+  const X = (m: number) => ox + m * k, Y = (m: number) => oy + m * k;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label={`แปลนพื้นชั้น ${floor + 1} ของ ${plan.code}`}>
       <defs>
@@ -41,23 +16,40 @@ export function FloorPlan({ plan, floor }: { plan: Plan; floor: number }) {
       </defs>
       <rect width={W} height={H} fill="#f8f9ff" />
       <rect width={W} height={H} fill="url(#grid)" />
-      {rooms.map((r, i) => {
-        const x = P + r.x * sx, y = P + r.y * sy, w = r.w * sx, h = r.h * sy;
+      {f.rooms.map((r) => (
+        <rect key={r.id} x={X(r.x)} y={Y(r.y)} width={r.w * k} height={r.h * k} fill={r.outdoor ? "#eaeef8" : r.kind === "bath" ? "#e3edf2" : r.kind === "living" || r.kind === "master" ? "#fff6dd" : "#ffffff"}
+          stroke={r.outdoor ? "#8c733e" : "none"} strokeDasharray="4 3" />
+      ))}
+      {f.walls.map((w, i) => {
+        const line = (a: number, b: number) => (w.dir === "h" ? { x1: X(a), x2: X(b), y1: Y(w.c), y2: Y(w.c) } : { x1: X(w.c), x2: X(w.c), y1: Y(a), y2: Y(b) });
         return (
           <g key={i}>
-            <rect x={x} y={y} width={w} height={h} fill={r.accent ? "#fff6dd" : "#ffffff"} stroke="#1e232a" strokeWidth="3" />
-            <text x={x + w / 2} y={y + h / 2 - 3} textAnchor="middle" fontSize="12" fontWeight="700" fill="#1e232a" letterSpacing="1.2">{r.label}</text>
-            {r.sub && <text x={x + w / 2} y={y + h / 2 + 13} textAnchor="middle" fontSize="10.5" fill="#5a5f67">{r.sub}</text>}
+            <line {...line(w.a, w.b)} stroke="#1e232a" strokeWidth={w.exterior ? 4.5 : 3} strokeLinecap="square" />
+            {w.openings.map((o, j) => (
+              <g key={j}>
+                <line {...line(o.a, o.b)} stroke="#ffffff" strokeWidth={w.exterior ? 5 : 3.5} />
+                {o.type !== "door" && <line {...line(o.a, o.b)} stroke="#5f93b5" strokeWidth="1.6" />}
+              </g>
+            ))}
           </g>
         );
       })}
-      {/* dimension line */}
-      <line x1={P} y1={H - 14} x2={W - P} y2={H - 14} stroke="#8c733e" />
-      <line x1={P} y1={H - 20} x2={P} y2={H - 8} stroke="#8c733e" />
-      <line x1={W - P} y1={H - 20} x2={W - P} y2={H - 8} stroke="#8c733e" />
-      <text x={W / 2} y={H - 18} textAnchor="middle" fontSize="10" fill="#8c733e" letterSpacing="1">{plan.land_width ? `SITE WIDTH ${plan.land_width} M.` : "SCHEMATIC"} • FL {floor + 1}: {area} SQ.M.</text>
-      <text x={W - P} y={24} textAnchor="end" fontSize="10" fill="#807663" letterSpacing="1.4">SCALE 1:100 • {plan.code}</text>
-      <g transform={`translate(${P + 10}, 20)`}><path d="M0 8 L6 -6 L12 8 L6 4 Z" fill="#c59b27" /><text x="18" y="6" fontSize="10" fill="#1e232a" fontWeight="700">N</text></g>
+      {f.rooms.map((r) => {
+        const x = X(r.x + r.w / 2), y = Y(r.y + r.h / 2), w = r.w * k;
+        const size = Math.min(12, Math.max(7, (w / r.th.length) * 1.9));
+        const two = r.h * k > 26;
+        return (
+          <g key={r.id} textAnchor="middle">
+            <text x={x} y={y + (two ? -1 : 4)} fontSize={size} fontWeight="700" fill="#1e232a">{r.th}</text>
+            {two && <text x={x} y={y + 11} fontSize={Math.min(9.5, w / 7.5)} fill="#5a5f67">{r.w.toFixed(1)} × {r.h.toFixed(1)}</text>}
+          </g>
+        );
+      })}
+      <line x1={X(0)} y1={H - 14} x2={X(f.width)} y2={H - 14} stroke="#8c733e" />
+      <line x1={X(0)} y1={H - 20} x2={X(0)} y2={H - 8} stroke="#8c733e" />
+      <line x1={X(f.width)} y1={H - 20} x2={X(f.width)} y2={H - 8} stroke="#8c733e" />
+      <text x={W / 2} y={H - 18} textAnchor="middle" fontSize="10" fill="#8c733e" letterSpacing="1">{f.width.toFixed(1)} M. • FL {floor + 1}: {f.area} SQ.M.</text>
+      <text x={W - 40} y={22} textAnchor="end" fontSize="10" fill="#807663" letterSpacing="1.4">{plan.code}</text>
     </svg>
   );
 }

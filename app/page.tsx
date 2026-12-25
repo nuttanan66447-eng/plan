@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HeroHouse } from "@/components/HeroHouse";
 import { Icon } from "@/components/Icon";
 import { PlanCard } from "@/components/PlanCard";
 import { QuickEstimator } from "@/components/QuickEstimator";
@@ -19,7 +20,7 @@ const STYLES = [
 ];
 
 const STEPS = [
-  { n: "01", icon: "view_in_ar", title: "เลือกแบบ & สำรวจ 3D", body: "สำรวจแบบบ้านผ่านระบบ 3D Viewer หมุนดูทุกมุม ตรวจสอบระยะ และความสูงฝ้าเพดานจริงก่อนตัดสินใจ", note: "สร้าง 3 มิติได้ 100% ไร้ข้อผิดพลาด" },
+  { n: "01", icon: "view_in_ar", title: "เลือกแบบ & สำรวจ 3D", body: "หมุนดูบ้านทุกมุม กดเปิดดูแปลนทีละชั้น แล้วเดินเข้าไปชมภายในแต่ละห้องก่อนตัดสินใจ", note: "สร้าง 3 มิติได้ 100% ไร้ข้อผิดพลาด" },
   { n: "02", icon: "edit_location_alt", title: "ส่งโฉนดที่ดินเพื่อปรับผัง", body: "สถาปนิกปรับผังบ้านให้เข้ากับที่ดิน (Site Plan) ทิศทางแดด ลม และระยะร่นตามกฎหมายของท้องถิ่นของคุณ", note: "ปรับผังที่ดินฟรีไม่มีค่าใช้จ่าย" },
   { n: "03", icon: "local_shipping", title: "รับเล่มแบบพิมพ์เขียว & BOQ", body: "รับเล่มแบบพิมพ์เขียว A3 จำนวน 5 ชุด พร้อมลายเซ็นสถาปนิก-วิศวกร จัดส่งถึงบ้านภายใน 3-5 วันทำการ", note: "จัดส่งด่วนทั่วประเทศ • ไม่มีค่าจัดส่ง" },
 ];
@@ -45,7 +46,7 @@ export default async function Home() {
           <div className="animate-fade-up">
             <p className="chip"><Icon name="view_in_ar" className="text-bronze" /> ระบบจำลองอาคาร 3 มิติ Interactive Real-Time</p>
             <h1 className="mt-5 text-[34px] font-bold leading-[1.25] tracking-tight md:text-[48px]">
-              แบบบ้านโมเดิร์นมาตรฐาน <span className="text-bronze-dark">พร้อมยื่นขออนุญาต</span>ก่อสร้าง และพรีวิว 3 มิติ หมุนสำรวจได้ 360 องศา
+              แบบบ้านโมเดิร์นมาตรฐาน <span className="text-bronze-dark">พร้อมยื่นขออนุญาต</span>ก่อสร้าง พร้อมเดินชมภายในทุกห้องแบบ 3 มิติ
             </h1>
             <p className="mt-5 max-w-xl text-[15.5px] leading-7 text-muted">
               ชุดเอกสารเขียนแบบก่อสร้างฉบับสมบูรณ์ ประกอบด้วยแบบสถาปัตยกรรมครบชุด รายการคำนวณและแบบวิศวกรรมโครงสร้างโดยวุฒิวิศวกร (วศ.)
@@ -72,18 +73,10 @@ export default async function Home() {
           {hero && (
             <div className="card relative animate-fade-up">
               <div className="flex items-center justify-between bg-ink px-4 py-2 text-[10.5px] font-semibold tracking-[0.08em] text-white">
-                <span>MODEL {hero.code} (PREMIUM BIM)</span>
-                <span className="text-white/60">ROTATION: 045° NE • ELEV: +1.20M</span>
+                <span>MODEL {hero.code}</span>
+                <Link href={`/plans/${hero.code}`} className="flex items-center gap-1 text-bronze-light hover:underline">ดูรายละเอียดแบบ <Icon name="arrow_forward" /></Link>
               </div>
-              <Link href={`/plans/${hero.code}`} className="group relative block aspect-[16/10] overflow-hidden">
-                <Image src={hero.image} alt={hero.name_en} fill priority sizes="(max-width: 1024px) 100vw, 640px" className="object-cover transition-transform duration-700 group-hover:scale-105" />
-                <span className="absolute right-3 top-3 flex items-center gap-1.5 bg-ink/90 px-2 py-1 text-[10px] font-semibold tracking-[0.08em] text-white">
-                  <Icon name="view_in_ar" className="text-bronze" /> 3D CAD / BIM INTERACTIVE
-                </span>
-                <span className="absolute left-3 top-3 flex flex-col gap-1 text-[10px] font-semibold">
-                  {hero.floor_areas.map((a, i) => <span key={i} className="bg-white/90 px-2 py-1">FL {i + 1} : {a} SQ.M.</span>)}
-                </span>
-              </Link>
+              <HeroHouse plan={hero} />
               <div className="grid grid-cols-2 md:grid-cols-4">
                 {[
                   ["พื้นที่ใช้สอย", `${num(hero.area_sqm)} ตร.ม.`],
