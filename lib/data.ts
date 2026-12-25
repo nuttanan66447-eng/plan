@@ -84,15 +84,6 @@ export async function allPlanCodes() {
   return (data ?? []) as { code: string; name_en: string }[];
 }
 
-export type PlanIndex = Pick<Plan, "code" | "storeys" | "bedrooms" | "build_cost_min" | "price" | "style" | "image">;
-/** Just enough of every plan to filter and count them in the browser. */
-export async function planIndex() {
-  const sb = publicClient();
-  if (!sb) return [] as PlanIndex[];
-  const { data } = await sb.from("plans").select("code,storeys,bedrooms,build_cost_min,price,style,image").eq("is_published", true).order("sort_order");
-  return (data ?? []) as PlanIndex[];
-}
-
 export async function planStats() {
   const sb = publicClient();
   if (!sb) return { total: 0, byStoreys: {} as Record<number, number>, byStyle: {} as Record<string, number> };
