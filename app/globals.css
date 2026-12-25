@@ -59,6 +59,8 @@
   }
 }
 
+@keyframes hero-settle { from { transform: scale(1.07); } }
+
 @layer base {
   :root { --header: 97px; --dock: 60px; }
   @media (min-width: 1024px) { :root { --header: 109px; --dock: 0px; } }
@@ -151,6 +153,9 @@
   .check:checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
   .radio { appearance: none; width: 22px; height: 22px; border: 1px solid var(--color-ink); background: #fff; display: inline-grid; place-content: center; flex: none; cursor: pointer; }
   .radio:checked::after { content: ""; width: 8px; height: 8px; background: var(--color-bronze); }
+
+  /* the opening photo settles into place once */
+  @media (prefers-reduced-motion: no-preference) { .hero-photo { animation: hero-settle 1.6s cubic-bezier(.2, .7, .2, 1) both; } }
 
   .blueprint { background: var(--color-wash); }
   .blueprint-dark { background: var(--color-ink); }
