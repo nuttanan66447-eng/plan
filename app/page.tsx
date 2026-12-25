@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BuildStory } from "@/components/BuildStory";
+import { Hook } from "@/components/CraneOpening";
 import { Icon } from "@/components/Icon";
 import { PlanCard } from "@/components/PlanCard";
 import { PlanFinder } from "@/components/PlanFinder";
@@ -9,7 +10,10 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { featuredPlans, getPlan, planIndex, type PlanIndex } from "@/lib/data";
 import { baht, num, PLAN_STYLES } from "@/lib/format";
 import { DESIGN_PACKAGES } from "@/lib/pricing";
-import type { PlanStyle } from "@/lib/types";
+import { houseLayout, roomCount } from "@/lib/house-layout";
+import { floorPhoto } from "@/lib/photo-floors";
+import type { NightHouse } from "@/components/HouseNight";
+import type { Plan, PlanStyle } from "@/lib/types";
 
 export const revalidate = 300;
 
@@ -46,6 +50,22 @@ function styleTiles(plans: PlanIndex[]) {
   return by.map((s) => ({ key: s.key, th: s.th, count: s.plans.length, image: image.get(s.key)! }));
 }
 
+/** What the dusk scene at the end of the opening says about each storey, when the plan's photo has its storeys marked. */
+function nightHouse(plan: Plan): NightHouse | null {
+  const photo = floorPhoto(plan.image);
+  const layout = houseLayout(plan);
+  if (!photo || photo.floors.length !== layout.floors.length) return null;
+  return {
+    code: plan.code, name: plan.name_th, image: plan.image, photo, price: baht(plan.price),
+    build: `${num(plan.build_cost_min, 1)}-${num(plan.build_cost_max, 1)} ล้าน`,
+    floors: layout.floors.map((f) => ({
+      area: `${num(f.area)} ตร.ม.`,
+      rooms: roomCount(f),
+      names: [...new Set(f.rooms.filter((r) => ["living", "kitchen", "dining", "family", "master", "wic", "carport", "balcony"].includes(r.kind)).map((r) => r.th))].slice(0, 3).join(", "),
+    })),
+  };
+}
+
 export default async function Home() {
   const [plans, index, hero] = await Promise.all([featuredPlans(3), planIndex(), getPlan("AP-MODERN-04")]);
   const show = hero ?? plans[0];
@@ -54,7 +74,7 @@ export default async function Home() {
 
   return (
     <>
-      {show ? <BuildStory plan={show} total={index.length} minPrice={cheapest} /> : (
+      {show ? <BuildStory plan={show} total={index.length} minPrice={cheapest} night={nightHouse(show)} /> : (
         <section className="bg-wash py-16"><div className="shell"><h1 className="text-[34px] font-bold md:text-[52px]">เห็นบ้านทั้งหลัง ก่อนลงเสาเข็มต้นแรก</h1></div></section>
       )}
 
@@ -142,6 +162,20 @@ export default async function Home() {
             <Link href="/custom-design" className="btn btn-outline mt-6">ดูแพ็กเกจออกแบบ</Link>
           </div>
           <QuickEstimator />
+        </div>
+      </section>
+
+      <section className="overflow-hidden bg-bronze">
+        <div className="shell flex flex-col-reverse items-center gap-10 pb-14 md:flex-row md:justify-between md:pb-0">
+          <div className="text-center md:py-20 md:text-left">
+            <h2 className="text-[36px] font-bold leading-[1.2] md:text-[56px]">มีที่ดินแล้ว<br />ให้เราช่วยยกบ้านขึ้น</h2>
+            <p className="mt-4 text-[17px] md:text-[19px]">เล่าขนาดที่ดินและงบให้ฟัง สถาปนิกจะโทรกลับไปคุย ไม่มีค่าใช้จ่าย</p>
+          </div>
+          <div className="crane-sign flex w-[250px] shrink-0 flex-col items-center md:mr-[6vw] md:w-[290px]">
+            <span className="h-16 w-2.5 border-x-2 border-ink md:h-36" aria-hidden="true" />
+            <Hook className="w-full" body="#fff" />
+            <Link href="/custom-design#booking" className="btn w-full bg-ink !min-h-[72px] !text-[20px] text-white hover:bg-white hover:text-ink">นัดปรึกษาฟรี <Icon name="arrow_forward" /></Link>
+          </div>
         </div>
       </section>
     </>

@@ -23,7 +23,7 @@ export default function AboutPage() {
               เพื่อให้เจ้าของบ้านเห็นภาพ งบประมาณ และปริมาณวัสดุที่ชัดเจนก่อนลงเสาเข็มต้นแรก
             </p>
             <div className="mt-6 grid grid-cols-3 border border-hairline bg-white">
-              {[["2014", "ก่อตั้งสตูดิโอ"], ["1,240+", "บ้านที่ออกแบบ"], ["450+", "บ้านสร้างจริง"]].map(([v, l], i) => (
+              {[["2014", "ก่อตั้งสตูดิโอ"], ["1,240+", "บ้านที่ออกแบบ"], ["48+", "บ้านสร้างจริง"]].map(([v, l], i) => (
                 <div key={l} className={`p-4 ${i ? "border-l border-hairline" : ""}`}><p className="font-display text-[24px] font-bold text-bronze-dark">{v}</p><p className="text-[13px] text-muted">{l}</p></div>
               ))}
             </div>
